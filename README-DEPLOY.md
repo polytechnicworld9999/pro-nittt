@@ -1,38 +1,51 @@
-# Pro-NITTT - Deploy Guide
+# Pro-NITTT - Google Login + Per Module Upload Version
 
-Latest version includes:
-- 7 Home banners before registration/login (AICTE NITTT, NTA exams, exam format, admit card/browser, exam schedule, Crack 8 Modules, Learn Quickly and Easily Freely and On the Go)
-- Register and Login buttons - clicking opens registration/login right there (modal)
-- Registration: Mobile (required) + Email (optional), then set 4-digit PIN
-- Login: Mobile + 4-digit PIN
-- No Admin button on learner side. Admin only at /admin
-- Per module: first 20Qs Practice Quiz free, next 20Qs quizzes and 100Qs Grand Test show payment only when clicked (no prices on Home/Dashboard)
-- 8 modules: MindMap, FlashCards, CheatSheets, Summary, PPTs, 5 x 20Qs Practice Quizzes, 100Qs Grand Test
-- Member progress trackers: overall, module-wise, FlashCards, quizzes, resources, recent activity
-- Admin: members, activities, CSV question upload (100Qs per module auto-creates quizzes + grand test), resource update
+## Kottha features
+- Registration/Login: Continue with Google (first time automatic registration)
+- Backup: Email login link
+- Mobile number login ki kadu, profile lo optional WhatsApp number matrame
+- Admin login kuda Google mail thone, only admin Gmail ki /admin access
+- Per module upload: Quiz Questions CSV separate, Resources Excel separate
+- Resources Excel sheets: Flashcards, Slides_PPT, Summary, CheatSheet, MindMap
+- Upload preview, error row numbers, Publish button. Only selected module update avuthundi
+- Progress, attempts, unlocks Supabase lo save, vere device lo login ayina kanipisthayi
+- Privacy Policy page: /privacy, Terms page: /terms (Google Branding kosam)
+- 7 banners, first 20Qs free, prices Home/Dashboard lo kanipinchavu
 
-## Deploy on Vercel (GitHub method)
-1. Unzip this file.
-2. Open GitHub repo: polytechnicworld9999/pro-nittt
-3. Upload ALL unzipped files to the repo root (package.json must be at root, not inside a folder). Replace old files if asked.
-4. Vercel project > Settings > Environment Variables. Add:
-   - VITE_SUPABASE_URL = https://zekndqlbvzdrogssbgnm.supabase.co
-   - VITE_SUPABASE_ANON_KEY = your Supabase publishable/anon key
-   - VITE_ADMIN_EMAIL = your admin email (choose your own)
-   - VITE_ADMIN_PASSWORD = your strong admin password (choose your own)
-5. Vercel > Deployments > latest > Redeploy.
-6. Open https://pro-nittt.vercel.app/ and admin at https://pro-nittt.vercel.app/admin
+## Step 1: Google Cloud setup (okkasari)
+1. https://console.cloud.google.com/ open cheyyi, kottha project create cheyyi (Pro-NITTT)
+2. APIs & Services > OAuth consent screen: External select chesi, App name Pro-NITTT, nee email petti save cheyyi. Publish cheyyi (Testing lo unte only test users login avutharu)
+3. APIs & Services > Credentials > Create Credentials > OAuth client ID > Web application
+4. Authorized redirect URIs lo idi add cheyyi:
+   https://zekndqlbvzdrogssbgnm.supabase.co/auth/v1/callback
+5. Create chesaka Client ID, Client Secret vasthayi. Secret evariki share cheyyaku
 
-## Supabase (optional, for cross-device member list)
-Supabase Dashboard > SQL Editor > paste supabase-schema.sql > Run.
-Without this, the site still works; members/progress are stored in each user's browser.
+## Step 2: Supabase setup
+1. Supabase project > Authentication > Providers > Google: Enable chesi Client ID, Client Secret paste chesi Save
+2. Authentication > URL Configuration:
+   - Site URL: https://pro-nittt.vercel.app
+   - Redirect URLs: https://pro-nittt.vercel.app/**  and  http://localhost:5173/**
+3. SQL Editor lo supabase-schema.sql motham paste cheyyi
+4. Last line lo CHANGE_THIS_TO_YOUR_ADMIN_GMAIL badulu nee admin Gmail petti Run cheyyi
 
-## Question CSV format (Admin > Upload Questions)
-question,optionA,optionB,optionC,optionD,answer,explanation
-Answer column: A / B / C / D
-Upload 100 questions per module.
+## Step 3: Vercel Environment Variables
+- VITE_SUPABASE_URL = https://zekndqlbvzdrogssbgnm.supabase.co
+- VITE_SUPABASE_ANON_KEY = nee Supabase publishable/anon key
+- VITE_ADMIN_EMAIL = nee admin Gmail (Supabase admins table lo pettina ade email)
+Admin password inka avasaram ledu.
 
-## Important notes
-- Do not share your admin email/password publicly.
-- PIN login in this version is stored in the browser. For full production security, move to Supabase Auth later.
-- UPI ID in code: pronittt@okicici (change in src/App.jsx, const UPI_ID, if needed).
+## Step 4: Deploy
+1. Zip unzip chesi files anni GitHub repo root lo upload cheyyi (package.json root lo undali)
+2. Vercel > Deployments > Redeploy
+3. Site: https://pro-nittt.vercel.app
+4. Admin: https://pro-nittt.vercel.app/admin (nee admin Gmail tho login avvu)
+
+## Content upload
+Admin > Upload Content > Module select cheyyi
+- M1_Questions.csv upload > Preview > Publish
+- M1_Resources.xlsx upload > Preview > Publish
+Alage M2 to M8. Templates separate ga ichanu.
+
+## Notes
+- UPI ID code lo: pronittt@okicici (src/App.jsx lo UPI_ID). Wrong ayithe change cheyyali.
+- Payment ippatiki manual confirm (I Have Paid button). Tarvatha payment gateway add cheyyachu.
