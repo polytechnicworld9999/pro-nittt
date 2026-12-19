@@ -9,7 +9,6 @@
 - Resources Excel sheets: Flashcards, Slides_PPT, Summary, CheatSheet, MindMap
 - Upload preview, error row numbers, Publish button. Only selected module update avuthundi
 - Progress, attempts, unlocks Supabase lo save, vere device lo login ayina kanipisthayi
-- Privacy Policy page: /privacy, Terms page: /terms (Google Branding kosam)
 - 7 banners, first 20Qs free, prices Home/Dashboard lo kanipinchavu
 
 ## Step 1: Google Cloud setup (okkasari)
@@ -49,3 +48,35 @@ Alage M2 to M8. Templates separate ga ichanu.
 ## Notes
 - UPI ID code lo: pronittt@okicici (src/App.jsx lo UPI_ID). Wrong ayithe change cheyyali.
 - Payment ippatiki manual confirm (I Have Paid button). Tarvatha payment gateway add cheyyachu.
+
+
+## V4 updates: Leaderboard, Admin Statistics, Packs, SEO, Weak Topics
+1. Supabase > SQL Editor lo `supabase-update-v4.sql` full copy chesi Run cheyyi.
+2. GitHub lo `index.html`, `src/App.jsx`, `src/styles.css` replace cheyyi.
+3. `public/robots.txt` and `public/sitemap.xml` upload cheyyi.
+4. Vercel deploy ayyaka Google Search Console lo `https://pro-nittt.vercel.app/sitemap.xml` submit cheyyi.
+5. Leaderboard points: best quiz/grand scores + attempts bonus. Email/mobile public ga kanipinchavu.
+6. Weak topics kosam future Questions CSV lo optional 8th column `topic` add cheyyochu.
+
+
+## V5 Podcast update
+1. Supabase > SQL Editor lo `supabase-update-v5-podcast.sql` run cheyyi.
+2. GitHub lo `src/App.jsx` and `src/styles.css` replace cheyyi.
+3. Admin Portal > Upload Content > module select chesi 3rd card **Podcast Audio** lo MP3 upload chesi **Upload & Publish Podcast** click cheyyi.
+4. Learner ki module page lo **Podcast** tab kanipistundi. Module 1 full free, other modules first 10 minutes free preview, full podcast pack lo open avuthundi.
+
+## V6 Upload History Admin update
+1. Supabase > SQL Editor lo `supabase-update-v6-upload-history.sql` full copy chesi Run cheyyi.
+2. GitHub lo `src/App.jsx` and `src/styles.css` replace cheyyi.
+3. Vercel deploy ayyaka Admin Portal open cheyyi: https://pro-nittt.vercel.app/admin
+4. Kottha tab: **Upload History**.
+5. **Current Active Uploads** lo Module 1 to 8, Questions CSV / Resources Excel / Podcast Audio active files kanipisthayi.
+6. Wrong file unte **Delete** click cheyyi. Learner side content immediate ga remove avuthundi, history lo Deleted ani untundi.
+7. Correct file pettalante **Replace / Update** click chesi file select cheyyi. Preview lo pedda ga MODULE number kanipistundi.
+8. File name lo vere module number unte warning vasthundi. Example: Module 1 select chesi M2_Resources.xlsx upload chesthe publish avvadu, confirmation tick chesthene publish avuthundi.
+9. Old version kavalanate Full Upload History lo **Restore** click cheyyi.
+10. V6 ki mundu upload chesina files "Existing upload (before tracker)" ani kanipisthayi. Avi kuda delete/replace cheyyochu.
+
+### Wrong Module 2 file Module 1 lo unte
+Admin > Upload History > Module filter: Module 1 > wrong Resources Excel / Podcast row lo Delete > Yes, Delete from Learner Side.
+Tarvatha Module 1 correct file ni Replace / Update tho upload cheyyi.
