@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from './supabaseClient.js'
 
@@ -33,8 +33,16 @@ const BANNERS = [
   { tag: 'ADMIT CARD', title: 'Admit Card & Secured Exam Browser', color: 'linear-gradient(135deg,#155e75,#0891b2)', points: ['Candidates can download their admit cards from the NTA NITTT site using their Registration Number and Date of Birth.', 'Candidates are required to download the Secured Exam Browser from the same site, which will be made available.'], link: { href: 'https://nittt.nta.ac.in/', label: 'nittt.nta.ac.in' } },
   { tag: 'EXAM SCHEDULE', title: 'Exam Schedule - Oct-Dec 2026 Semester Candidates', color: 'linear-gradient(135deg,#713f12,#ca8a04)', points: ['Exams will be on Fridays and Saturdays of 2 weeks.'], schedule: true },
   { tag: 'PRO-NITTT', title: 'Crack All 8 Modules with Pro-NITTT', color: 'linear-gradient(135deg,#831843,#db2777)', points: ['Best and easy way to crack all 8 modules is by using Pro-NITTT.', 'MindMaps, FlashCards, CheatSheets, Summaries and PPTs for every module.', '20Qs Practice Quizzes and 100Qs Grand Tests for Technical Teachers.'], cta: true },
+  { tag: 'LEADERBOARD', title: '🏆 Top Learners Leaderboard', color: 'linear-gradient(135deg,#713f12,#d97706 55%,#db2777)', points: ['Practice quizzes and Grand Tests to earn leaderboard points.', 'Your best scores count, so every improvement moves you up.', 'See the Top 10 Technical Teachers on the home page.'], cta: true },
+  { tag: 'LIFETIME PACKS', title: 'One Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Lifetime validity for the selected module or all 8 modules.', 'Unlimited attempts to Practice Quizzes and Grand Tests.', 'Learn, revise and practice again and again without extra payment.'], cta: true },
+  { tag: 'GRAND TEST POWER', title: 'Practice 5+ Grand Tests. Build 100% Pass Confidence!', color: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#f97316)', points: ['Every Grand Test is 100 MCQs like the final exam pattern.', 'Weak topics are identified and shown again until you master them.', 'Practice, review explanations and improve your score step by step.'], cta: true },
+  { tag: 'PODCAST LEARNING', title: '🎧 Listen to Every Module in 30 Minutes', color: 'linear-gradient(135deg,#0f766e,#0891b2 55%,#7c3aed)', points: ['Important points explained like a friendly teacher.', 'Listen while travelling, walking or doing home work.', 'Resume from where you stopped and control playback speed.'], cta: true },
   { tag: 'LEARN ON THE GO', title: 'Learn Quickly and Easily, Freely and On the Go with Pro-NITTT', color: 'linear-gradient(135deg,#14532d,#16a34a)', points: ['Learn anytime, anywhere on your mobile.', 'Quick revision with FlashCards, MindMaps, CheatSheets and Summaries.', 'Practice on the go with 20Qs quizzes.', 'Perfect for busy Technical Teachers.'], cta: true }
 ]
+
+const BANNER_ICONS = ['🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '👑', '🔥', '🎧', '📱']
+const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Test' }
+const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
 function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback } catch { return fallback } }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)) } catch {} }
@@ -61,13 +69,43 @@ function sampleQuestions(mod) {
     return { q: 'Q' + (i + 1) + '. Which statement is most appropriate about ' + topic + '?', options, answer, explanation: 'The correct option reflects the purpose of ' + topic + ' in Module ' + mod.id + '.' }
   })
 }
+function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN') }
+function formatTime(sec) { const t = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss }
+function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB' }
+function unlockAmount(key) {
+  if (key === 'all-modules-pack') return 1999
+  if (/^module-\d+-pack$/.test(key || '')) return 299
+  if (/-grand$/.test(key || '')) return 50
+  if (/-quiz\d+$/.test(key || '')) return 10
+  return 0
+}
+function planLabel(key) {
+  if (key === 'all-modules-pack') return 'All 8 Modules Pack'
+  const pack = String(key || '').match(/^module-(\d+)-pack$/); if (pack) return 'Module ' + pack[1] + ' Pack'
+  const grand = String(key || '').match(/^(\d+)-grand$/); if (grand) return 'Module ' + grand[1] + ' Grand Test'
+  const quiz = String(key || '').match(/^(\d+)-quiz(\d+)$/); if (quiz) return 'Module ' + quiz[1] + ' Quiz ' + quiz[2]
+  return key || '-'
+}
+function questionKey(moduleId, q) { return moduleId + ':' + txt(q?.q).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 110) }
+function questionTopic(q, moduleId, index = 0) {
+  if (txt(q?.topic)) return txt(q.topic)
+  const mod = MODULES.find(m => m.id === moduleId) || MODULES[0]
+  const text = (txt(q?.q) + ' ' + txt(q?.explanation)).toLowerCase()
+  let best = ''; let bestScore = 0
+  mod.topics.forEach(topic => {
+    const words = topic.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3)
+    const score = words.reduce((sum, w) => sum + (text.includes(w) ? 1 : 0), 0) + (text.includes(topic.toLowerCase()) ? 3 : 0)
+    if (score > bestScore) { bestScore = score; best = topic }
+  })
+  return bestScore ? best : mod.topics[index % mod.topics.length]
+}
 function moduleProgress(data, moduleId) {
   if (!data) return 0
   const attempts = data.attempts || []
   const quizzes = new Set(attempts.filter(a => a.moduleId === moduleId && a.type === 'quiz').map(a => a.quizNo)).size
   const grand = attempts.some(a => a.moduleId === moduleId && a.type === 'grand') ? 20 : 0
   const flash = Math.min(10, (data.flashViewed || {})[moduleId] || 0)
-  const resources = Math.min(5, (data.resourcesViewed || []).filter(r => r.startsWith(moduleId + ':')).length) * 2
+  const resources = Math.min(6, (data.resourcesViewed || []).filter(r => r.startsWith(moduleId + ':')).length) * 2
   return Math.min(100, Math.round(quizzes * 12 + grand + flash + resources))
 }
 
@@ -81,16 +119,18 @@ function LegalPage({ type }) {
         <h3>Information we collect</h3><p>When you sign in with Google, we receive your name and email address. You may optionally add your mobile or WhatsApp number, department, college, city, state and teaching experience. We also save your learning progress, quiz attempts and unlocked tests.</p>
         <h3>How we use information</h3><p>We use this information to provide your Pro-NITTT account, save your progress across devices, unlock purchased quizzes and tests, improve learning content and contact you about the service.</p>
         <h3>Payments</h3><p>Payments are made through UPI apps. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
+        <h3>Leaderboard</h3><p>To motivate learners, the public leaderboard may show your display name in short form, department, leaderboard points, attempts and best Grand Test score. Your email, mobile number and college are not shown on the leaderboard.</p>
         <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel.</p>
         <h3>Your choices</h3><p>You can update your profile in the app. For account or data deletion requests, contact us by email.</p>
       </>) : (<>
         <h3>Service</h3><p>Pro-NITTT provides learning resources, practice quizzes and grand tests to help Technical Teachers prepare for the 8 AICTE NITTT modules.</p>
-        <h3>Not an official service</h3><p>Pro-NITTT is an independent learning support service. It is not affiliated with AICTE or NTA. Always confirm official notifications, dates and rules on the official NITTT and NTA websites.</p>
+        <h3>Statutory Disclaimer</h3><p>Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, NTA, or the Ministry of Education. Always confirm official notifications, dates and rules on the official websites.</p>
         <h3>Account</h3><p>You are responsible for keeping your Google account secure and for activity under your Pro-NITTT account.</p>
-        <h3>Paid tests</h3><p>Some practice quizzes and grand tests are unlocked after payment. If a paid test does not unlock, contact us with your registered email and payment details.</p>
+        <h3>Paid tests and lifetime packs</h3><p>Some practice quizzes and grand tests are unlocked after payment. A single-module pack is ₹299 and the all-8-modules pack is ₹1,999, each with lifetime validity for the purchased Pro-NITTT content and unlimited quiz attempts. If a paid test does not unlock, contact us with your registered email and payment details.</p>
         <h3>Content use</h3><p>Learning content is for your personal exam preparation. Please do not copy, resell or publicly redistribute Pro-NITTT content without permission.</p>
       </>)}
       <h3>Contact</h3><p>polytechnicworld99@gmail.com</p>
+      <p><strong>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</strong></p>
       <p><a href="/">Back to Pro-NITTT Home</a></p>
     </div></main></div>)
 }
@@ -119,18 +159,40 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('MindMap')
   const [flashIdx, setFlashIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const [slideIdx, setSlideIdx] = useState(0)
+  const [slidePlaying, setSlidePlaying] = useState(false)
+  const [openBranches, setOpenBranches] = useState({})
+  const [openSubs, setOpenSubs] = useState({})
+  const [musicOn, setMusicOn] = useState(() => load('pronittt_music', false))
+  const [musicPlaying, setMusicPlaying] = useState(false)
+  const musicRef = useRef(null)
   const [quiz, setQuiz] = useState(null)
   const [payment, setPayment] = useState(null)
   const [profileForm, setProfileForm] = useState({})
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminChecked, setAdminChecked] = useState(false)
-  const [adminTab, setAdminTab] = useState('Upload Content')
+  const [adminTab, setAdminTab] = useState('Statistics')
   const [adminModule, setAdminModule] = useState(1)
   const [pending, setPending] = useState(null)
   const [adminProfiles, setAdminProfiles] = useState([])
   const [adminAttempts, setAdminAttempts] = useState([])
   const [adminProgress, setAdminProgress] = useState([])
   const [adminActivities, setAdminActivities] = useState([])
+  const [adminUnlocks, setAdminUnlocks] = useState([])
+  const [adminPayments, setAdminPayments] = useState([])
+  const [leaderboard, setLeaderboard] = useState([])
+  const [weakAttempts, setWeakAttempts] = useState([])
+  const [packModule, setPackModule] = useState(1)
+  const [podcasts, setPodcasts] = useState({})
+  const [podcastFile, setPodcastFile] = useState(null)
+  const [podcastTitle, setPodcastTitle] = useState('')
+  const [podcastDesc, setPodcastDesc] = useState('')
+  const [podcastDuration, setPodcastDuration] = useState(0)
+  const [podcastUploading, setPodcastUploading] = useState(false)
+  const [podcastRate, setPodcastRate] = useState(1)
+  const [podcastPos, setPodcastPos] = useState(0)
+  const [podcastDur, setPodcastDur] = useState(0)
+  const audioRef = useRef(null)
 
   const member = useMemo(() => user ? {
     id: user.id, email: user.email,
@@ -154,6 +216,10 @@ export default function App() {
         q.data.forEach(r => { next[r.module_id] = r.questions; meta[r.module_id] = r.updated_at })
         setBank(prev => ({ ...prev, ...next })); setContentMeta(prev => ({ ...prev, questions: meta }))
       }
+      const lb = await supabase.from('leaderboard').select('*').order('points', { ascending: false }).limit(10)
+      if (lb.data) setLeaderboard(lb.data)
+      const pod = await supabase.from('module_podcasts').select('*')
+      if (pod.data?.length) { const next = {}; pod.data.forEach(row => { next[row.module_id] = row }); setPodcasts(next) }
       const r = await supabase.from('module_resources').select('*')
       if (r.data?.length) {
         const next = {}; const meta = {}
@@ -173,11 +239,11 @@ export default function App() {
     return () => listener.subscription.unsubscribe()
   }, [])
 
-  useEffect(() => { if (user) { loadUserData(user); checkAdmin(user) } else { setProfile(null); setAttempts([]); setUnlocks({}); setIsAdmin(false); setAdminChecked(false) } }, [user?.id])
+  useEffect(() => { if (user) { loadUserData(user); checkAdmin(user) } else { setProfile(null); setAttempts([]); setUnlocks({}); setWeakAttempts([]); setIsAdmin(false); setAdminChecked(false) } }, [user?.id])
 
   async function loadUserData(u) {
     const cache = load('pronittt_user_' + u.id, {})
-    setAttempts(cache.attempts || []); setUnlocks(cache.unlocks || {})
+    setAttempts(cache.attempts || []); setUnlocks(cache.unlocks || {}); setWeakAttempts(cache.weakAttempts || [])
     setFlashViewed(cache.flashViewed || {}); setResourcesViewed(cache.resourcesViewed || [])
     if (!supabase) return
     try {
@@ -191,6 +257,8 @@ export default function App() {
       if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at })))
       const un = await supabase.from('unlocks').select('*').eq('user_id', u.id)
       if (un.data) { const obj = {}; un.data.forEach(x => { obj[x.unlock_key] = true }); setUnlocks(obj) }
+      const qa = await supabase.from('question_attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).limit(2000)
+      if (qa.data) setWeakAttempts(qa.data.map(x => ({ moduleId: x.module_id, topic: x.topic, questionKey: x.question_key, question: x.question, correct: x.correct, date: x.created_at })))
       const pr = await supabase.from('user_progress').select('*').eq('user_id', u.id).maybeSingle()
       if (pr.data) { setFlashViewed(pr.data.flash_viewed || {}); setResourcesViewed(pr.data.resources_viewed || []) }
     } catch {}
@@ -211,6 +279,12 @@ export default function App() {
     setAdminChecked(true)
   }
   useEffect(() => { if (isAdmin) loadAdminData() }, [isAdmin])
+  useEffect(() => {
+    const current = podcasts[adminModule]
+    setPodcastFile(null); setPodcastDuration(0)
+    setPodcastTitle(current?.title || 'Module ' + adminModule + ' Podcast - Important Points in 30 Minutes')
+    setPodcastDesc(current?.description || 'Listen to all important points of Module ' + adminModule + ' on the go.')
+  }, [adminModule, podcasts[adminModule]?.updated_at])
   async function loadAdminData() {
     if (!supabase) return
     try {
@@ -218,6 +292,8 @@ export default function App() {
       const a = await supabase.from('attempts').select('*').order('created_at', { ascending: false }); if (a.data) setAdminAttempts(a.data)
       const pr = await supabase.from('user_progress').select('*'); if (pr.data) setAdminProgress(pr.data)
       const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(200); if (ac.data) setAdminActivities(ac.data)
+      const un = await supabase.from('unlocks').select('*').order('created_at', { ascending: false }); if (un.data) setAdminUnlocks(un.data)
+      const pay = await supabase.from('payments').select('*').order('created_at', { ascending: false }); if (pay.data) setAdminPayments(pay.data)
     } catch {}
   }
 
@@ -245,11 +321,15 @@ export default function App() {
 
   function openModule(mod) {
     if (!member) { setAuthOpen(true); return }
-    setSelectedModule(mod); setActiveTab('MindMap'); setFlashIdx(0); setFlipped(false); setView('module'); logActivity('Opened module', 'Module ' + mod.id)
+    setSelectedModule(mod); setActiveTab('MindMap'); setFlashIdx(0); setFlipped(false); setSlideIdx(0); setSlidePlaying(false); setOpenBranches({}); setOpenSubs({}); setView('module'); logActivity('Opened module', 'Module ' + mod.id)
+  }
+  function openModuleTab(mod, tab) {
+    if (!member) { setAuthOpen(true); return }
+    setSelectedModule(mod); setActiveTab(tab); setFlashIdx(0); setFlipped(false); setSlideIdx(0); setSlidePlaying(tab === 'PPTs'); setOpenBranches({}); setOpenSubs({}); setView('module'); logActivity('Opened ' + tab, 'Module ' + mod.id)
   }
   function chooseTab(tab) {
-    setActiveTab(tab); setFlashIdx(0); setFlipped(false)
-    if (member && ['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs'].includes(tab)) {
+    setActiveTab(tab); setFlashIdx(0); setFlipped(false); setSlideIdx(0); setSlidePlaying(tab === 'PPTs')
+    if (member && ['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast'].includes(tab)) {
       const key = selectedModule.id + ':' + tab
       const next = Array.from(new Set([...resourcesViewed, key])); setResourcesViewed(next); saveProgress(flashViewed, next)
     }
@@ -263,30 +343,63 @@ export default function App() {
     const questions = type === 'grand' ? all.slice(0, 100) : all.slice((quizNo - 1) * 20, quizNo * 20)
     setQuiz({ moduleId, type, quizNo: quizNo || 0, questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
   }
+  function hasPack(moduleId) { return Boolean(unlocks['all-modules-pack'] || unlocks['module-' + moduleId + '-pack']) }
   function requestQuiz(mod, quizNo) {
     const key = mod.id + '-quiz' + quizNo
-    if (quizNo === 1 || unlocks[key]) startQuiz(mod.id, 'quiz', quizNo)
+    if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo)
     else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, amount: 10, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (20Qs)' })
   }
   function requestGrand(mod) {
     const key = mod.id + '-grand'
-    if (unlocks[key]) startQuiz(mod.id, 'grand', 0)
+    if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', 0)
     else setPayment({ moduleId: mod.id, type: 'grand', quizNo: 0, amount: 50, key, title: 'Module ' + mod.id + ' - Grand Test (100Qs)' })
+  }
+  function requestPack(moduleId) {
+    if (!member) { setAuthOpen(true); return }
+    if (moduleId) {
+      if (hasPack(moduleId)) { setMessage('Module ' + moduleId + ' lifetime pack is already active. Unlimited attempts are open!'); return }
+      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: 299, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - Unlimited Quiz Attempts' })
+    } else {
+      if (unlocks['all-modules-pack']) { setMessage('All 8 Modules lifetime pack is already active. Unlimited attempts are open!'); return }
+      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: 1999, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - Unlimited Quiz Attempts' })
+    }
+  }
+  function startWeakPractice(moduleId, topic) {
+    const latest = {}; const wrongKeys = new Set()
+    weakAttempts.forEach(a => { if (!(a.questionKey in latest)) { latest[a.questionKey] = a.correct; if (!a.correct) wrongKeys.add(a.questionKey) } })
+    const moduleIds = moduleId ? [moduleId] : MODULES.map(m => m.id)
+    let pool = moduleIds.flatMap(mid => getQuestions(mid).map((q, i) => ({ ...q, moduleId: mid, topic: questionTopic(q, mid, i), questionKey: questionKey(mid, q) })))
+    pool = pool.filter(q => wrongKeys.has(q.questionKey) || (topic && q.topic === topic))
+    if (topic) pool = pool.filter(q => q.topic === topic)
+    pool.sort((a, b) => (wrongKeys.has(b.questionKey) ? 1 : 0) - (wrongKeys.has(a.questionKey) ? 1 : 0) || Math.random() - 0.5)
+    const questions = pool.slice(0, 20)
+    if (!questions.length) { setMessage('No weak questions are pending. Excellent mastery!'); return }
+    setQuiz({ moduleId: moduleId || 0, type: 'weak', quizNo: 0, topic: topic || '', questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
   }
   function unlockPayment() {
     if (!payment || !user) return
     const next = { ...unlocks, [payment.key]: true }; setUnlocks(next); cacheUser({ unlocks: next })
     try { supabase.from('unlocks').upsert({ user_id: user.id, unlock_key: payment.key }).then(() => {}, () => {}) } catch {}
+    try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
     logActivity('Unlocked', payment.title)
-    const p = payment; setPayment(null); startQuiz(p.moduleId, p.type, p.quizNo)
+    const p = payment; setPayment(null)
+    if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo)
+    else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
   }
   function submitQuiz() {
     if (!quiz || !user) return
     const score = quiz.questions.reduce((s, q, i) => s + (quiz.answers[i] === q.answer ? 1 : 0), 0)
     setQuiz({ ...quiz, submitted: true, score })
     const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, score, total: quiz.questions.length, date: new Date().toISOString() }
-    const next = [attempt, ...attempts]; setAttempts(next); cacheUser({ attempts: next })
+    const next = [attempt, ...attempts]; setAttempts(next)
+    const rows = quiz.questions.map((q, i) => {
+      const mid = q.moduleId || quiz.moduleId || selectedModule.id
+      return { moduleId: mid, topic: q.topic || questionTopic(q, mid, i), questionKey: q.questionKey || questionKey(mid, q), question: q.q, correct: quiz.answers[i] === q.answer, date: new Date().toISOString() }
+    })
+    const nextWeak = [...rows, ...weakAttempts].slice(0, 3000); setWeakAttempts(nextWeak)
+    cacheUser({ attempts: next, weakAttempts: nextWeak })
     try { supabase.from('attempts').insert({ user_id: user.id, module_id: quiz.moduleId, type: quiz.type, quiz_no: quiz.quizNo, score, total: quiz.questions.length }).then(() => {}, () => {}) } catch {}
+    try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
     logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + quiz.type + ' ' + quiz.quizNo + ' score ' + score + '/' + quiz.questions.length)
     window.scrollTo(0, 0)
   }
@@ -301,6 +414,83 @@ export default function App() {
     if (saved) setProfile(saved); setError(''); setMessage('Profile updated successfully.')
   }
 
+  function selectPodcastFile(file) {
+    setError(''); setMessage('')
+    const ext = (file.name.split('.').pop() || '').toLowerCase()
+    if (!['mp3', 'm4a', 'wav', 'ogg'].includes(ext)) { setError('Please select an MP3, M4A, WAV or OGG podcast audio file.'); return }
+    if (file.size > 50 * 1024 * 1024) { setError('Podcast file is above 50 MB. Please compress it to MP3 64-96 kbps and upload again.'); return }
+    setPodcastFile(file); setPodcastDuration(0)
+    const url = URL.createObjectURL(file); const audio = new Audio()
+    audio.preload = 'metadata'; audio.src = url
+    audio.onloadedmetadata = () => { setPodcastDuration(Math.round(audio.duration || 0)); URL.revokeObjectURL(url) }
+    audio.onerror = () => URL.revokeObjectURL(url)
+  }
+  async function publishPodcast() {
+    setError(''); setMessage('')
+    if (!supabase) { setError('Supabase is not configured.'); return }
+    const current = podcasts[adminModule]
+    if (!podcastFile && !current) { setError('Please select a podcast audio file first.'); return }
+    setPodcastUploading(true)
+    try {
+      let audioUrl = current?.audio_url || ''; let storagePath = current?.storage_path || ''
+      let duration = podcastDuration || current?.duration_seconds || 0; let fileSize = current?.file_size || 0
+      if (podcastFile) {
+        const ext = (podcastFile.name.split('.').pop() || 'mp3').toLowerCase()
+        storagePath = 'module-' + adminModule + '/podcast-' + Date.now() + '.' + ext
+        const uploaded = await supabase.storage.from('podcasts').upload(storagePath, podcastFile, { contentType: podcastFile.type || 'audio/mpeg', upsert: false })
+        if (uploaded.error) throw uploaded.error
+        audioUrl = supabase.storage.from('podcasts').getPublicUrl(storagePath).data.publicUrl
+        fileSize = podcastFile.size
+      }
+      const row = { module_id: adminModule, title: podcastTitle.trim() || 'Module ' + adminModule + ' Podcast', description: podcastDesc.trim(), audio_url: audioUrl, storage_path: storagePath, duration_seconds: duration, file_size: fileSize, updated_at: new Date().toISOString() }
+      const saved = await supabase.from('module_podcasts').upsert(row).select().maybeSingle()
+      if (saved.error) throw saved.error
+      if (podcastFile && current?.storage_path && current.storage_path !== storagePath) {
+        try { await supabase.storage.from('podcasts').remove([current.storage_path]) } catch {}
+      }
+      setPodcasts(prev => ({ ...prev, [adminModule]: saved.data || row }))
+      setPodcastFile(null); setMessage('Module ' + adminModule + ' podcast published successfully. Learners can now listen from the Podcast tab.')
+      logActivity('Podcast published', 'Module ' + adminModule)
+    } catch (err) {
+      setError((err.message || 'Podcast upload failed.') + ' If this is the first podcast upload, run supabase-update-v5-podcast.sql in Supabase SQL Editor.')
+    }
+    setPodcastUploading(false)
+  }
+  async function removePodcast() {
+    const current = podcasts[adminModule]
+    if (!current || !window.confirm('Remove Module ' + adminModule + ' podcast?')) return
+    setError(''); setMessage('')
+    try {
+      const deleted = await supabase.from('module_podcasts').delete().eq('module_id', adminModule)
+      if (deleted.error) throw deleted.error
+      if (current.storage_path) { try { await supabase.storage.from('podcasts').remove([current.storage_path]) } catch {} }
+      setPodcasts(prev => { const next = { ...prev }; delete next[adminModule]; return next })
+      setMessage('Module ' + adminModule + ' podcast removed.')
+    } catch (err) { setError(err.message || 'Could not remove podcast.') }
+  }
+  function podcastPositionKey(moduleId) { return 'pronittt_podcast_' + (user?.id || 'guest') + '_' + moduleId }
+  function onPodcastLoaded() {
+    const audio = audioRef.current; if (!audio) return
+    const dur = audio.duration || selectedPodcast?.duration_seconds || 0
+    setPodcastDur(dur); audio.playbackRate = podcastRate
+    const saved = Number(load(podcastPositionKey(selectedModule.id), 0)) || 0
+    const limit = canFullPodcast ? dur : Math.min(600, dur)
+    if (saved > 5 && saved < limit - 3) { audio.currentTime = saved; setPodcastPos(saved) } else setPodcastPos(0)
+  }
+  function onPodcastTime() {
+    const audio = audioRef.current; if (!audio) return
+    const limit = canFullPodcast ? (podcastDur || audio.duration || 0) : 600
+    if (!canFullPodcast && audio.currentTime >= limit) {
+      audio.pause(); audio.currentTime = limit; setPodcastPos(limit)
+      setMessage('Free preview completed. Unlock the Module Pack or All 8 Modules Pack to listen to the full podcast.')
+      return
+    }
+    setPodcastPos(audio.currentTime)
+    if (Math.floor(audio.currentTime) % 5 === 0) save(podcastPositionKey(selectedModule.id), audio.currentTime)
+  }
+  function changePodcastRate(rate) { setPodcastRate(rate); if (audioRef.current) audioRef.current.playbackRate = rate }
+  function restartPodcast() { if (audioRef.current) { audioRef.current.currentTime = 0; setPodcastPos(0); save(podcastPositionKey(selectedModule.id), 0); audioRef.current.play() } }
+
   async function parseQuestionsFile(file) {
     setError(''); setMessage('')
     const rows = parseCSV(await file.text())
@@ -310,7 +500,7 @@ export default function App() {
       const rowNo = idx + start + 1
       let ans = txt(r[5]).toUpperCase(); let answer = ['A', 'B', 'C', 'D'].indexOf(ans)
       if (answer < 0) answer = parseInt(ans, 10) - 1
-      const q = { q: txt(r[0]), options: [txt(r[1]), txt(r[2]), txt(r[3]), txt(r[4])], answer, explanation: txt(r[6]) }
+      const q = { q: txt(r[0]), options: [txt(r[1]), txt(r[2]), txt(r[3]), txt(r[4])], answer, explanation: txt(r[6]), topic: txt(r[7]) }
       if (!q.q || q.options.some(o => !o) || answer < 0 || answer > 3) errors.push('Row ' + rowNo + ': question, 4 options and answer A-D are required')
       else questions.push(q)
     })
@@ -359,10 +549,137 @@ export default function App() {
   }
 
   const banner = BANNERS[bannerIdx]
+  const focusModule = MODULES.find(m => m.id === attempts[0]?.moduleId) || MODULES[0]
   const overall = member ? Math.round(MODULES.reduce((s, m) => s + moduleProgress(member, m.id), 0) / 8) : 0
+  const weakTopicStats = useMemo(() => {
+    const map = {}
+    weakAttempts.forEach(a => {
+      const key = a.moduleId + '|' + a.topic
+      if (!map[key]) map[key] = { moduleId: a.moduleId, topic: a.topic, attempts: 0, correct: 0, wrong: 0, latestCorrect: a.correct, lastDate: a.date }
+      map[key].attempts += 1; if (a.correct) map[key].correct += 1; else map[key].wrong += 1
+    })
+    return Object.values(map).map(x => {
+      const accuracy = x.attempts ? Math.round(x.correct / x.attempts * 100) : 0
+      const mastered = x.attempts >= 3 && accuracy >= 80 && x.latestCorrect
+      return { ...x, accuracy, mastered, needsPractice: x.wrong > 0 && !mastered }
+    }).sort((a, b) => Number(b.needsPractice) - Number(a.needsPractice) || b.wrong - a.wrong || a.accuracy - b.accuracy)
+  }, [weakAttempts])
+  const weakTopics = weakTopicStats.filter(x => x.needsPractice)
+  const masteredTopics = weakTopicStats.filter(x => x.mastered)
+  const topicMastery = weakTopicStats.length ? Math.round(masteredTopics.length / weakTopicStats.length * 100) : 0
+  const selectedWeakTopics = weakTopics.filter(x => x.moduleId === selectedModule.id)
+  const grandAttemptCount = attempts.filter(a => a.type === 'grand').length
+  const selectedPodcast = podcasts[selectedModule.id]
+  const canFullPodcast = selectedModule.id === 1 || hasPack(selectedModule.id)
+  const podcastPreviewLimit = canFullPodcast ? (podcastDur || selectedPodcast?.duration_seconds || 0) : Math.min(600, podcastDur || selectedPodcast?.duration_seconds || 600)
   const modResources = resourcesData[selectedModule.id] || {}
   const flashcards = modResources.flashcards?.length ? modResources.flashcards : selectedModule.topics.map(t => ({ topic: t, front: t, back: 'Understand, apply and reflect on ' + t + ' in technical teaching. Important concept for Module ' + selectedModule.id + ' final exam.', example: '' }))
   const card = flashcards[Math.min(flashIdx, flashcards.length - 1)]
+  const slides = modResources.slides?.length ? [...modResources.slides].sort((a, b) => (a.slideNo || 0) - (b.slideNo || 0)) : selectedModule.topics.map(t => ({ deck: 'Module ' + selectedModule.id + ' - ' + selectedModule.name, title: t, bullets: ['Understand the meaning and purpose of ' + t + '.', 'Connect ' + t + ' with classroom teaching and student learning.', 'Remember one practical example for the final exam.'], examPoint: 'Focus on definition, purpose, application and example of ' + t + '.' }))
+  const slide = slides[Math.min(slideIdx, slides.length - 1)]
+  const mindTree = modResources.mindmap?.length ? Object.entries(modResources.mindmap.reduce((acc, r) => {
+    const branch = r.branch || 'Main Branch'; const sub = r.sub || 'Key Point'
+    acc[branch] = acc[branch] || {}; acc[branch][sub] = acc[branch][sub] || []
+    if (r.point) acc[branch][sub].push(r.point)
+    return acc
+  }, {})).map(([branch, subs]) => ({ branch, subs: Object.entries(subs).map(([sub, points]) => ({ sub, points })) }))
+    : selectedModule.topics.map(t => ({ branch: t, subs: [
+      { sub: 'Definition', points: ['Understand the clear meaning of ' + t + '.'] },
+      { sub: 'Purpose', points: ['Know why ' + t + ' is important for technical teachers.'] },
+      { sub: 'Application', points: ['Apply ' + t + ' in classroom teaching and student learning.'] },
+      { sub: 'Exam Focus', points: ['Remember definition, purpose, application and one example.'] }
+    ] }))
+
+  useEffect(() => {
+    if (activeTab !== 'PPTs' || view !== 'module' || !slidePlaying) return
+    if (slideIdx >= slides.length - 1) { setSlidePlaying(false); return }
+    const t = setTimeout(() => setSlideIdx(i => Math.min(i + 1, slides.length - 1)), 6000)
+    return () => clearTimeout(t)
+  }, [activeTab, view, slidePlaying, slideIdx, slides.length])
+
+  function playMusicTone(ctx, destination, freq, start, duration, volume, type = 'sine') {
+    const osc = ctx.createOscillator(); const gain = ctx.createGain(); const filter = ctx.createBiquadFilter()
+    osc.type = type; osc.frequency.value = freq; filter.type = 'lowpass'; filter.frequency.value = 1800
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.45)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
+    osc.connect(filter); filter.connect(gain); gain.connect(destination)
+    osc.start(start); osc.stop(start + duration + 0.1)
+  }
+  async function startMusic() {
+    if (musicRef.current) { try { await musicRef.current.ctx.resume() } catch {} setMusicPlaying(true); return }
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx(); await ctx.resume()
+      const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination)
+      master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 1.2)
+      const delay = ctx.createDelay(); delay.delayTime.value = 0.32
+      const feedback = ctx.createGain(); feedback.gain.value = 0.24
+      const wet = ctx.createGain(); wet.gain.value = 0.16
+      master.connect(delay); delay.connect(feedback); feedback.connect(delay); delay.connect(wet); wet.connect(ctx.destination)
+      const chords = [[261.63, 329.63, 392.0, 587.33], [220.0, 261.63, 329.63, 392.0], [174.61, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 392.0]]
+      const melody = [659.25, 783.99, 880.0, 783.99, 587.33, 659.25, 523.25, 587.33]
+      let step = 0
+      const schedule = () => {
+        const now = ctx.currentTime + 0.08
+        chords[step % chords.length].forEach(freq => playMusicTone(ctx, master, freq, now, 4.6, 0.026, 'triangle'))
+        playMusicTone(ctx, master, melody[step % melody.length], now + 0.7, 2.4, 0.038, 'sine')
+        playMusicTone(ctx, master, melody[(step + 3) % melody.length], now + 2.25, 2.1, 0.028, 'sine')
+        step += 1
+      }
+      schedule(); const timer = setInterval(schedule, 4000)
+      musicRef.current = { ctx, master, timer }; setMusicPlaying(true)
+    } catch { setMusicPlaying(false) }
+  }
+  function stopMusic() {
+    const current = musicRef.current; musicRef.current = null; setMusicPlaying(false)
+    if (!current) return
+    clearInterval(current.timer)
+    try { current.master.gain.linearRampToValueAtTime(0.0001, current.ctx.currentTime + 0.5) } catch {}
+    setTimeout(() => { try { current.ctx.close() } catch {} }, 650)
+  }
+  async function toggleMusic() {
+    if (musicPlaying) { stopMusic(); setMusicOn(false); save('pronittt_music', false) }
+    else { setMusicOn(true); save('pronittt_music', true); await startMusic() }
+  }
+  useEffect(() => {
+    if (!musicOn || musicPlaying) return
+    const startOnTap = () => startMusic()
+    window.addEventListener('pointerdown', startOnTap, { once: true })
+    return () => window.removeEventListener('pointerdown', startOnTap)
+  }, [musicOn, musicPlaying])
+  useEffect(() => () => { if (musicRef.current) { clearInterval(musicRef.current.timer); try { musicRef.current.ctx.close() } catch {} } }, [])
+  const musicButton = <button className={'music-toggle' + (musicPlaying ? ' playing' : '')} onClick={toggleMusic} aria-label={musicPlaying ? 'Turn background music off' : 'Turn background music on'}>{musicPlaying ? '🎵 Music On' : '🔇 Music Off'}</button>
+
+  const leaderboardSection = (
+    <section className="leaderboard-banner">
+      <div className="leaderboard-head"><div><span className="banner-tag">🏆 SPECIAL LEADERBOARD</span><h2>Top Learners of Pro-NITTT</h2><p>Best quiz and Grand Test scores earn points. Practice more, improve more, climb higher!</p></div><div className="trophy">🏆</div></div>
+      {leaderboard.length ? (<>
+        <div className="podium">{[leaderboard[1], leaderboard[0], leaderboard[2]].map((row, i) => row && <div className={'podium-card rank-' + (i === 1 ? 1 : i === 0 ? 2 : 3)} key={row.user_id || i}><span>{i === 1 ? '🥇' : i === 0 ? '🥈' : '🥉'}</span><strong>{row.display_name || 'Technical Teacher'}</strong><small>{row.dept || 'Technical Teacher'}</small><b>{row.points || 0} pts</b><small>{row.attempts_count || 0} attempts • Grand best {row.grand_best || 0}/100</small></div>)}</div>
+        {leaderboard.length > 3 && <div className="leader-list">{leaderboard.slice(3).map((row, i) => <div key={row.user_id || i}><span>#{i + 4}</span><strong>{row.display_name || 'Technical Teacher'}</strong><small>{row.dept || ''}</small><b>{row.points || 0} pts</b></div>)}</div>}
+      </>) : <div className="leader-empty"><span>🌟</span><div><strong>Leaderboard is warming up!</strong><p>Start the free quiz, practice a Grand Test and become the first Top Learner.</p></div>{!member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Start Free</button>}</div>}
+    </section>
+  )
+  const pricingSection = (
+    <section className="pricing-section">
+      <h2 className="section-title">Lifetime Subscription Offers</h2>
+      <p className="muted">One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
+      <div className="pricing-grid">
+        <div className="price-card color-2"><span>🌱 FREE START</span><h3>₹0</h3><ul><li>Practice Quiz 1 free in every module</li><li>MindMaps, FlashCards and CheatSheets</li><li>Summaries and PPT slideshows</li><li>Weak-topic identification</li><li>Podcast free preview</li></ul><button className="btn indigo" onClick={() => member ? setView('dashboard') : setAuthOpen(true)}>{member ? 'Continue Learning' : 'Start Free with Google'}</button></div>
+        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All 5 Practice Quizzes unlocked</li><li>100Qs Grand Test unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
+        <div className="price-card best color-7"><span>👑 BEST VALUE</span><h3>₹1,999/-</h3><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
+      </div>
+    </section>
+  )
+  const weakTopicsSection = (
+    <section className="weak-section">
+      <div className="resource-head"><div><h2>🎯 My Weak Topics</h2><p>These topics will keep coming back until you answer correctly and master them.</p></div><span className="count-badge">{masteredTopics.length}/{weakTopicStats.length} topics mastered • {topicMastery}%</span></div>
+      {weakTopics.length ? <div className="weak-grid">{weakTopics.slice(0, 6).map((x, i) => <div className={'weak-card color-' + x.moduleId} key={x.moduleId + x.topic}><span>Module {x.moduleId} • Accuracy {x.accuracy}%</span><h3>{x.topic}</h3><div className="progress"><div style={{ width: x.accuracy + '%' }} /></div><p>{x.correct} correct • {x.wrong} wrong • {x.attempts} questions attempted</p><button className="btn primary" onClick={() => startWeakPractice(x.moduleId, x.topic)}>Practice This Topic →</button></div>)}</div>
+        : <div className="card mastery-card"><span>{attempts.length ? '🌟' : '🚀'}</span><div><h3>{attempts.length ? 'No weak topics pending!' : 'Your weak-topic tracker is ready'}</h3><p>{attempts.length ? 'Excellent. Keep practicing Grand Tests to stay exam-ready.' : 'Attempt a free quiz or Grand Test. Wrong topics will appear here for repeated practice.'}</p></div>{!attempts.length && <button className="btn primary" onClick={() => requestQuiz(focusModule, 1)}>Start Free Quiz</button>}</div>}
+      {weakTopics.length > 0 && <button className="btn indigo" style={{ marginTop: 16 }} onClick={() => startWeakPractice(0, '')}>🎯 Practice All Weak Topics (20Qs)</button>}
+    </section>
+  )
 
   const authModal = authOpen && !user && (
     <div className="modal-bg"><div className="modal">
@@ -381,12 +698,13 @@ export default function App() {
   const paymentModal = payment && (
     <div className="modal-bg"><div className="modal">
       <button className="close" onClick={() => setPayment(null)}>x</button>
-      <h2>Unlock {payment.type === 'grand' ? 'Grand Test' : 'Practice Quiz'}</h2>
+      <h2>{payment.type.includes('pack') ? '👑 Lifetime Pack' : 'Unlock ' + (payment.type === 'grand' ? 'Grand Test' : 'Practice Quiz')}</h2>
       <p className="muted">{payment.title}</p>
       <p style={{ fontSize: 34, fontWeight: 900, margin: '14px 0' }}>Rs.{payment.amount}/-</p>
+      {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
       <p className="muted">Pay using any UPI app to:</p><p style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
       <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
-      <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>I Have Paid - Unlock & Start</button>
+      <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
       <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={() => setPayment(null)}>Cancel</button>
     </div></div>
   )
@@ -398,7 +716,48 @@ export default function App() {
       const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n')
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'pronittt-members.csv'; a.click()
     }
-    return (<div>
+    const nowMs = Date.now()
+    const newToday = adminProfiles.filter(m => m.created_at && nowMs - new Date(m.created_at).getTime() < 86400000).length
+    const newWeek = adminProfiles.filter(m => m.created_at && nowMs - new Date(m.created_at).getTime() < 7 * 86400000).length
+    const activeUsers = new Set(adminAttempts.map(a => a.user_id)).size
+    const paidUsers = new Set(adminUnlocks.map(u => u.user_id)).size
+    const recordedRevenue = adminPayments.reduce((sum, x) => sum + Number(x.amount || 0), 0)
+    const unlockValue = adminUnlocks.reduce((sum, x) => sum + unlockAmount(x.unlock_key), 0)
+    const totalScore = adminAttempts.reduce((sum, a) => sum + Number(a.score || 0), 0)
+    const totalQuestions = adminAttempts.reduce((sum, a) => sum + Number(a.total || 0), 0)
+    const avgScore = totalQuestions ? Math.round(totalScore / totalQuestions * 100) : 0
+    const grandAttempts = adminAttempts.filter(a => a.type === 'grand').length
+    const allPackUsers = new Set(adminUnlocks.filter(u => u.unlock_key === 'all-modules-pack').map(u => u.user_id)).size
+    const moduleStats = MODULES.map(mod => {
+      const at = adminAttempts.filter(a => a.module_id === mod.id)
+      const un = adminUnlocks.filter(u => u.unlock_key === 'all-modules-pack' || u.unlock_key === 'module-' + mod.id + '-pack' || u.unlock_key.startsWith(mod.id + '-'))
+      const paid = new Set(un.map(u => u.user_id)).size
+      const revenue = adminUnlocks.filter(u => u.unlock_key === 'module-' + mod.id + '-pack' || u.unlock_key.startsWith(mod.id + '-')).reduce((sum, u) => sum + unlockAmount(u.unlock_key), 0)
+      const score = at.reduce((sum, a) => sum + Number(a.score || 0), 0); const total = at.reduce((sum, a) => sum + Number(a.total || 0), 0)
+      return { mod, users: new Set(at.map(a => a.user_id)).size, paid, quizUnlocks: un.filter(u => /-quiz\d+$/.test(u.unlock_key)).length, grandUnlocks: un.filter(u => u.unlock_key === mod.id + '-grand').length, packs: un.filter(u => u.unlock_key === 'module-' + mod.id + '-pack').length, revenue, attempts: at.length, avg: total ? Math.round(score / total * 100) : 0 }
+    })
+    const profileEmail = id => adminProfiles.find(m => m.id === id)?.email || id || '-'
+    const adminStatsSection = (<>
+      <div className="grid">
+        <div className="card stat-card stat-1"><span>👥</span><h3>Total Users</h3><p>{adminProfiles.length}</p><small>{newToday} today • {newWeek} this week</small></div>
+        <div className="card stat-card stat-2"><span>🎯</span><h3>Active Learners</h3><p>{activeUsers}</p><small>{adminAttempts.length} total attempts</small></div>
+        <div className="card stat-card stat-3"><span>💳</span><h3>Paid Users</h3><p>{paidUsers}</p><small>{allPackUsers} All-8 packs</small></div>
+        <div className="card stat-card stat-4"><span>💰</span><h3>Total Sales Value</h3><p>{money(unlockValue)}</p><small>Recorded payments: {money(recordedRevenue)} ({adminPayments.length})</small></div>
+        <div className="card stat-card stat-2"><span>🏆</span><h3>Grand Test Attempts</h3><p>{grandAttempts}</p><small>Average score {avgScore}%</small></div>
+        <div className="card stat-card stat-3"><span>🔓</span><h3>Total Unlocks</h3><p>{adminUnlocks.length}</p><small>Quizzes, Grand Tests and packs</small></div>
+      </div>
+      <h2 className="section-title">Module-wise Statistics</h2>
+      <div className="card"><div className="table-scroll"><table><thead><tr><th>Module</th><th>Active Users</th><th>Paid Users</th><th>Quiz Unlocks</th><th>Grand Unlocks</th><th>Module Packs</th><th>Attempts</th><th>Avg Score</th><th>Revenue</th></tr></thead>
+      <tbody>{moduleStats.map(x => <tr key={x.mod.id}><td><strong>Module {x.mod.id}</strong><br /><small>{x.mod.name}</small></td><td>{x.users}</td><td>{x.paid}</td><td>{x.quizUnlocks}</td><td>{x.grandUnlocks}</td><td>{x.packs}</td><td>{x.attempts}</td><td>{x.avg}%</td><td><strong>{money(x.revenue)}</strong></td></tr>)}</tbody></table></div>
+      <p className="muted">All-8 Modules Pack revenue is counted in Total Sales Value and not divided module-wise.</p></div>
+      <h2 className="section-title">Recent Payments / Unlocks</h2>
+      <div className="card">{(adminPayments.length ? adminPayments.slice(0, 20).map((x, i) => <p key={i}><strong>{money(x.amount)}</strong> - {x.title || planLabel(x.plan_key)} - {x.email || profileEmail(x.user_id)} <span className="muted">{x.created_at ? new Date(x.created_at).toLocaleString() : ''}</span></p>)
+        : adminUnlocks.slice(0, 20).map((x, i) => <p key={i}><strong>{money(unlockAmount(x.unlock_key))}</strong> - {planLabel(x.unlock_key)} - {profileEmail(x.user_id)} <span className="muted">{x.created_at ? new Date(x.created_at).toLocaleString() : ''}</span></p>))}
+        {!adminPayments.length && !adminUnlocks.length && <p className="muted">No payments or unlocks yet.</p>}
+      </div>
+    </>)
+
+    return (<div>{musicButton}
       <header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>ADMIN PANEL</span></button>
         {user && <div className="header-actions"><span>{user.email}</span><button className="btn ghost" onClick={logout}>Logout</button></div>}
       </header>
@@ -419,8 +778,9 @@ export default function App() {
           <h1>Admin Panel</h1>
           {message && <div className="success">{message}</div>}
           {error && <div className="error">{error}</div>}
-          <div className="tabs">{['Upload Content', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t}</button>)}</div>
+          <div className="tabs">{['Statistics', 'Upload Content', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t}</button>)}</div>
 
+          {adminTab === 'Statistics' && adminStatsSection}
           {adminTab === 'Upload Content' && (<>
             <div className="card">
               <label>Select Module</label>
@@ -441,6 +801,23 @@ export default function App() {
                 <p className="muted">Sheets: Flashcards, Slides_PPT, Summary, CheatSheet, MindMap</p>
                 <input type="file" accept=".xlsx,.xls" onChange={e => e.target.files[0] && parseResourcesFile(e.target.files[0])} />
               </div>
+              <div className="card podcast-upload-card">
+                <h3>3. 🎧 Podcast Audio</h3>
+                <p className="muted">File name example: M{adminModule}_Podcast.mp3<br />Current: {podcasts[adminModule] ? podcasts[adminModule].title + ' - ' + formatTime(podcasts[adminModule].duration_seconds) + ' - ' + formatBytes(podcasts[adminModule].file_size) + ' - Updated ' + new Date(podcasts[adminModule].updated_at).toLocaleString() : 'No podcast uploaded yet'}</p>
+                <p className="muted">MP3, M4A, WAV or OGG. Maximum 50 MB. Best: MP3 64-96 kbps, around 30 minutes.</p>
+                <label>Podcast Title</label>
+                <input value={podcastTitle} onChange={e => setPodcastTitle(e.target.value)} placeholder={'Module ' + adminModule + ' Podcast - Important Points in 30 Minutes'} />
+                <label>Podcast Description</label>
+                <textarea rows="3" value={podcastDesc} onChange={e => setPodcastDesc(e.target.value)} placeholder="What important topics are covered in this podcast?" />
+                <label>Audio File</label>
+                <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => e.target.files[0] && selectPodcastFile(e.target.files[0])} />
+                {podcastFile && <div className="success">Selected: {podcastFile.name} - {formatBytes(podcastFile.size)}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
+                {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls preload="metadata" src={podcasts[adminModule].audio_url} />}
+                <div className="row" style={{ marginTop: 14 }}>
+                  <button className="btn primary" disabled={podcastUploading} onClick={publishPodcast}>{podcastUploading ? 'Uploading Podcast...' : podcasts[adminModule] && !podcastFile ? 'Update Podcast Details' : 'Upload & Publish Podcast'}</button>
+                  {podcasts[adminModule] && <button className="btn" disabled={podcastUploading} onClick={removePodcast}>Remove Podcast</button>}
+                </div>
+              </div>
             </div>
             {pending && <div className="card" style={{ marginTop: 16 }}>
               <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? 'Questions CSV' : 'Resources Excel'}</h3>
@@ -457,13 +834,14 @@ export default function App() {
 
           {adminTab === 'Members' && <div className="card">
             <div className="row spread"><h3>Registered Members ({adminProfiles.length})</h3><button className="btn indigo" onClick={exportMembers}>Export CSV</button></div>
-            <div className="table-scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Mobile</th><th>Department</th><th>College</th><th>Progress</th><th>Attempts</th></tr></thead>
+            <div className="table-scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Mobile</th><th>Department</th><th>College</th><th>Paid Plan / Unlocks</th><th>Progress</th><th>Attempts</th></tr></thead>
             <tbody>{adminProfiles.map(m => {
               const at = adminAttempts.filter(a => a.user_id === m.id).map(a => ({ moduleId: a.module_id, type: a.type, quizNo: a.quiz_no }))
               const pr = adminProgress.find(p => p.user_id === m.id) || {}
               const data = { attempts: at, flashViewed: pr.flash_viewed || {}, resourcesViewed: pr.resources_viewed || [] }
               const prog = Math.round(MODULES.reduce((s, mod) => s + moduleProgress(data, mod.id), 0) / 8)
-              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{prog}%</td><td>{at.length}</td></tr>
+              const plans = adminUnlocks.filter(u => u.user_id === m.id).map(u => planLabel(u.unlock_key))
+              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{plans.length ? plans.join(', ') : 'Free'}</td><td>{prog}%</td><td>{at.length}</td></tr>
             })}</tbody></table></div>
           </div>}
 
@@ -475,7 +853,7 @@ export default function App() {
     </div>)
   }
 
-  return (<div>
+  return (<div>{musicButton}
     <header className="header">
       <button className="logo" onClick={() => setView(member ? 'dashboard' : 'home')}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button>
       <div className="header-actions">
@@ -491,9 +869,11 @@ export default function App() {
       {message && view !== 'home' && <div className="success" style={{ marginBottom: 16 }}>{message}</div>}
 
       {(view === 'home' || !member) && view !== 'quiz' && (<>
-        <section className="banner" style={{ background: banner.color }}>
+        {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
+        <section className="banner" key={bannerIdx} style={{ background: banner.color }}>
+          <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
           <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
-          <ul>{banner.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
           {banner.schedule && <div className="table-scroll"><table><thead><tr><th>Day</th><th>Shift</th><th>Module</th><th>Module Name</th></tr></thead><tbody>{SCHEDULE.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>}
           {banner.link && <p><a href={banner.link.href} target="_blank" rel="noreferrer">{banner.link.label}</a></p>}
           {banner.cta && !member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>}
@@ -504,79 +884,142 @@ export default function App() {
           </div>
         </section>
         {!member && <button className="btn primary" style={{ marginTop: 20, fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>}
+        <section className="feature-strip">
+          <div className="feature-card color-2"><span>🌳</span><h3>See the Full Picture</h3><p>Tree MindMaps open branch by branch.</p></div>
+          <div className="feature-card color-4"><span>🃏</span><h3>Revise in Minutes</h3><p>Colourful FlashCards and CheatSheets.</p></div>
+          <div className="feature-card color-5"><span>🎞️</span><h3>Watch and Learn</h3><p>Auto-play PPT slideshow with 1/20 counter.</p></div>
+          <div className="feature-card color-3"><span>🏆</span><h3>Practice and Win</h3><p>20Qs quizzes and 100Qs Grand Tests.</p></div>
+          <div className="feature-card color-6"><span>🎧</span><h3>Listen on the Go</h3><p>30-minute module podcasts with resume and speed control.</p></div>
+        </section>
+        {leaderboardSection}
+        {pricingSection}
         <h2 className="section-title">All 8 NITTT Modules</h2>
         <p className="muted">MindMaps, FlashCards, CheatSheets, Summaries, PPTs, Practice Quizzes and Grand Tests for every module.</p>
-        <div className="grid">{MODULES.map(mod => <div className="card" key={mod.id}><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><p className="muted">{mod.topics.slice(0, 3).join(' - ')}</p><button className="btn indigo" onClick={() => openModule(mod)}>Open Module</button></div>)}</div>
+        <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="topic-chips">{mod.topics.slice(0, 3).map(t => <span key={t}>{t}</span>)}</div><button className="btn indigo" onClick={() => openModule(mod)}>Open Module →</button></div>)}</div>
       </>)}
 
       {member && view === 'dashboard' && (<>
-        <h1>Welcome{member.name ? ', ' + member.name : ''}!</h1>
-        <p className="muted">{member.email} - My Learning Status</p>
+        <section className="dashboard-hero"><div><span className="banner-tag">MY LEARNING JOURNEY</span><h1>Welcome{member.name ? ', ' + member.name : ''}! 👋</h1><p>{member.email} - Keep learning, keep shining!</p></div><div className="hero-badge">{overall}%<span>Overall</span></div></section>
+        <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Module {focusModule.id} tho start cheyyi 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
+        {weakTopicsSection}
         {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Department, college and mobile (optional) add cheyyi.</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
         <div className="grid">
-          <div className="card"><h3>Overall Learning</h3><p style={{ fontSize: 36, fontWeight: 900 }}>{overall}%</p><div className="progress"><div style={{ width: overall + '%' }} /></div></div>
-          <div className="card"><h3>Quiz Attempts</h3><p style={{ fontSize: 36, fontWeight: 900 }}>{attempts.length}</p><p className="muted">Practice Quizzes + Grand Tests</p></div>
-          <div className="card"><h3>FlashCards Viewed</h3><p style={{ fontSize: 36, fontWeight: 900 }}>{Object.values(flashViewed).reduce((s, v) => s + v, 0)}</p></div>
-          <div className="card"><h3>Resources Viewed</h3><p style={{ fontSize: 36, fontWeight: 900 }}>{resourcesViewed.length}</p></div>
+          <div className="card stat-card stat-1"><span>🎯</span><h3>Overall Learning</h3><p>{overall}%</p><div className="progress"><div style={{ width: overall + '%' }} /></div></div>
+          <div className="card stat-card stat-2"><span>📝</span><h3>Quiz Attempts</h3><p>{attempts.length}</p><small>Practice Quizzes + Grand Tests</small></div>
+          <div className="card stat-card stat-3"><span>🃏</span><h3>FlashCards Viewed</h3><p>{Object.values(flashViewed).reduce((s, v) => s + v, 0)}</p><small>Quick revision power</small></div>
+          <div className="card stat-card stat-4"><span>📚</span><h3>Resources Viewed</h3><p>{resourcesViewed.length}</p><small>MindMaps, PPTs and more</small></div>
+          <div className="card stat-card stat-3"><span>🏆</span><h3>Grand Tests</h3><p>{grandAttemptCount} / 5+</p><small>Practice 5+ for pass confidence</small></div>
+          <div className="card stat-card stat-1"><span>🎯</span><h3>Topic Mastery</h3><p>{topicMastery}%</p><small>{masteredTopics.length} mastered • {weakTopics.length} weak topics</small></div>
         </div>
         <h2 className="section-title">My Modules</h2>
-        <div className="grid">{MODULES.map(mod => <div className="card" key={mod.id}><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="progress"><div style={{ width: moduleProgress(member, mod.id) + '%' }} /></div><p className="muted">{moduleProgress(member, mod.id)}% completed</p><button className="btn indigo" onClick={() => openModule(mod)}>Continue Learning</button></div>)}</div>
+        <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="progress"><div style={{ width: moduleProgress(member, mod.id) + '%' }} /></div><p className="muted">{moduleProgress(member, mod.id)}% completed</p><button className="btn indigo" onClick={() => openModule(mod)}>Continue Learning →</button></div>)}</div>
         <h2 className="section-title">Recent Attempts</h2>
-        <div className="card">{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>Module {a.moduleId}</strong> - {a.type === 'grand' ? 'Grand Test' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
+        <div className="card">{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test' : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
       </>)}
 
       {member && view === 'module' && (<>
-        <button className="btn" onClick={() => setView('dashboard')}>Back to Dashboard</button>
-        <h1>Module {selectedModule.id}: {selectedModule.name}</h1>
-        <div className="progress"><div style={{ width: moduleProgress(member, selectedModule.id) + '%' }} /></div>
-        <p className="muted">{moduleProgress(member, selectedModule.id)}% completed</p>
-        <div className="tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Practice Quizzes', 'Grand Test'].map(t => <button key={t} className={'tab' + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{t}</button>)}</div>
+        <button className="btn" onClick={() => setView('dashboard')}>← Back to Dashboard</button>
+        <section className={'module-hero color-' + selectedModule.id}><div className="module-hero-icon">{MODULE_ICONS[selectedModule.id - 1]}</div><div><span className="banner-tag">MODULE {selectedModule.id}</span><h1>{selectedModule.name}</h1><div className="progress light"><div style={{ width: moduleProgress(member, selectedModule.id) + '%' }} /></div><p>{moduleProgress(member, selectedModule.id)}% completed - You are doing great!</p></div></section>
+        {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • Unlimited Practice Quiz and Grand Test attempts</div>
+          : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All quizzes + Grand Test • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
+        {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
+        <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
-        {activeTab === 'MindMap' && <div className="card mindmap"><div className="mind-center">Module {selectedModule.id}<br />{selectedModule.name}</div>
-          {modResources.mindmap?.length ? <div className="grid">{Object.entries(modResources.mindmap.reduce((acc, r) => { (acc[r.branch] = acc[r.branch] || []).push(r); return acc }, {})).map(([branch, rows]) => <div className="branch" key={branch} style={{ textAlign: 'left' }}><strong>{branch}</strong>{rows.map((r, i) => <p key={i} className="muted"><strong>{r.sub}:</strong> {r.point}</p>)}</div>)}</div>
-          : <div className="grid">{selectedModule.topics.map(t => <div className="branch" key={t}>{t}</div>)}</div>}
+        {activeTab === 'MindMap' && <div className="card mindmap">
+          <div className="resource-head"><div><h2>🌳 MindMap Tree</h2><p>Tap <strong>+</strong> to open each branch. Tap again to close.</p></div><div className="row"><button className="btn indigo" onClick={() => { const next = {}; mindTree.forEach(x => { next[x.branch] = true }); setOpenBranches(next) }}>Expand All</button><button className="btn" onClick={() => { const next = {}; mindTree.forEach(x => { next[x.branch] = false }); setOpenBranches(next); setOpenSubs({}) }}>Collapse All</button></div></div>
+          <div className="mind-root"><span>{MODULE_ICONS[selectedModule.id - 1]}</span><div><small>MODULE {selectedModule.id}</small><strong>{selectedModule.name}</strong></div></div>
+          <div className="mind-tree">{mindTree.map((item, bi) => {
+            const branchOpen = openBranches[item.branch] ?? bi === 0
+            return <div className={'tree-branch color-' + ((bi % 8) + 1)} key={item.branch}>
+              <button className="tree-branch-btn" onClick={() => setOpenBranches(prev => ({ ...prev, [item.branch]: !branchOpen }))}><span className="tree-plus">{branchOpen ? '−' : '+'}</span><strong>{item.branch}</strong><small>{item.subs.length} sub-branches</small></button>
+              {branchOpen && <div className="tree-subs">{item.subs.map((subItem, si) => {
+                const subKey = item.branch + '::' + subItem.sub
+                const subOpen = Boolean(openSubs[subKey])
+                return <div className="tree-sub" key={subKey}>
+                  <button className="tree-sub-btn" onClick={() => setOpenSubs(prev => ({ ...prev, [subKey]: !subOpen }))}><span className="tree-plus small">{subOpen ? '−' : '+'}</span><strong>{subItem.sub}</strong></button>
+                  {subOpen && <div className="tree-points">{subItem.points.length ? subItem.points.map((point, pi) => <p key={pi}>💡 {point}</p>) : <p>💡 Remember the key idea of {subItem.sub}.</p>}</div>}
+                </div>
+              })}</div>}
+            </div>
+          })}</div>
         </div>}
 
-        {activeTab === 'FlashCards' && card && (<div>
-          <div className="flash" onClick={() => {
+        {activeTab === 'FlashCards' && card && (<div className="flash-wrap">
+          <div className="resource-head"><div><h2>🃏 FlashCards</h2><p>Tap the card to flip and reveal the answer.</p></div><span className="count-badge">{flashIdx + 1} / {flashcards.length}</span></div>
+          <div className="progress"><div style={{ width: ((flashIdx + 1) / flashcards.length * 100) + '%' }} /></div>
+          <div key={flashIdx + '-' + flipped} className={'flash color-' + ((flashIdx % 8) + 1) + (flipped ? ' flipped' : '')} onClick={() => {
             if (!flipped) { const next = { ...flashViewed, [selectedModule.id]: Math.max(flashViewed[selectedModule.id] || 0, flashIdx + 1) }; setFlashViewed(next); saveProgress(next, resourcesViewed) }
             setFlipped(!flipped)
           }}>
-            <span className="module-no">FlashCard {flashIdx + 1} / {flashcards.length}{card.topic ? ' - ' + card.topic : ''}</span>
-            <h2>{flipped ? 'Answer' : card.front}</h2>
-            <p className="muted">{flipped ? card.back + (card.example ? ' Example: ' + card.example : '') : 'Tap card to flip.'}</p>
+            <span className="flash-topic">{card.topic || 'Module ' + selectedModule.id}</span>
+            <small>{flipped ? '✅ ANSWER' : '❓ QUESTION'}</small>
+            <h2>{flipped ? card.back : card.front}</h2>
+            <p>{flipped ? (card.example ? 'Example: ' + card.example : 'Great! Tap again to see the question.') : 'Tap card to flip ✨'}</p>
           </div>
-          <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn" onClick={() => { setFlashIdx((flashIdx + flashcards.length - 1) % flashcards.length); setFlipped(false) }}>Previous</button>
-            <button className="btn indigo" onClick={() => { setFlashIdx((flashIdx + 1) % flashcards.length); setFlipped(false) }}>Next FlashCard</button>
+          <div className="row spread" style={{ marginTop: 14 }}>
+            <button className="btn" onClick={() => { setFlashIdx((flashIdx + flashcards.length - 1) % flashcards.length); setFlipped(false) }}>← Previous</button>
+            <button className="btn indigo" onClick={() => { setFlashIdx((flashIdx + 1) % flashcards.length); setFlipped(false) }}>Next FlashCard →</button>
           </div>
         </div>)}
 
-        {activeTab === 'CheatSheets' && <div className="card"><h3>CheatSheet - Module {selectedModule.id}</h3>
-          {modResources.cheatsheet?.length ? modResources.cheatsheet.map((r, i) => <p key={i}><strong>{r.keyword}:</strong> {r.point}{r.tip ? <span className="muted"> ({r.tip})</span> : ''}</p>)
-          : selectedModule.topics.map(t => <p key={t}>- {t}: remember definition, purpose, application and one example.</p>)}
+        {activeTab === 'CheatSheets' && <div>
+          <div className="resource-head"><div><h2>⚡ CheatSheet</h2><p>One-line power points for last-minute revision.</p></div><span className="count-badge">Module {selectedModule.id}</span></div>
+          <div className="grid cheat-grid">{(modResources.cheatsheet?.length ? modResources.cheatsheet : selectedModule.topics.map(t => ({ topic: 'Exam Focus', keyword: t, point: 'Remember definition, purpose, application and one example.', tip: 'Revise with one MCQ' }))).map((r, i) => <div className={'cheat-card color-' + ((i % 8) + 1)} key={i}><span>{r.topic || 'Key Point'}</span><h3>{r.keyword}</h3><p>{r.point}</p>{r.tip && <small>🎯 {r.tip}</small>}</div>)}</div>
         </div>}
-        {activeTab === 'Summary' && <div className="card"><h3>Summary - Module {selectedModule.id}</h3>
-          {modResources.summary?.length ? modResources.summary.map((r, i) => <div key={i}><h4>{r.heading}</h4><p>{r.text}</p>{r.keyPoints && <p className="muted">Key points: {r.keyPoints}</p>}</div>)
-          : <p>This module covers {selectedModule.topics.join(', ')}. Focus on concepts, applications and exam-style MCQs.</p>}
+        {activeTab === 'Summary' && <div>
+          <div className="resource-head"><div><h2>📘 Summary</h2><p>Read section by section and lock the concepts.</p></div><span className="count-badge">Module {selectedModule.id}</span></div>
+          <div className="summary-list">{(modResources.summary?.length ? [...modResources.summary].sort((a, b) => (a.sectionNo || 0) - (b.sectionNo || 0)) : selectedModule.topics.map((t, i) => ({ sectionNo: i + 1, heading: t, text: 'Understand the meaning, purpose and classroom application of ' + t + ' in Module ' + selectedModule.id + '.', keyPoints: 'Definition • Purpose • Application • Example' }))).map((r, i) => <section className={'summary-card color-' + ((i % 8) + 1)} key={i}><div className="summary-no">{i + 1}</div><div><h3>{r.heading}</h3><p>{r.text}</p>{r.keyPoints && <div className="key-points">🔑 <strong>Key points:</strong> {r.keyPoints}</div>}</div></section>)}</div>
         </div>}
-        {activeTab === 'PPTs' && <div className="grid">
-          {modResources.slides?.length ? modResources.slides.map((s, i) => <div className="card" key={i}><span className="module-no">Slide {s.slideNo || i + 1}</span><h3>{s.title}</h3><ul>{(s.bullets || []).map((b, j) => <li key={j}>{b}</li>)}</ul>{s.examPoint && <p className="muted"><strong>Exam point:</strong> {s.examPoint}</p>}</div>)
-          : selectedModule.topics.map((t, i) => <div className="card" key={t}><span className="module-no">Slide {i + 1}</span><h3>{t}</h3><p className="muted">Key points, examples and exam-focused notes on {t}.</p></div>)}
+        {activeTab === 'PPTs' && slide && <div className="slideshow-wrap">
+          <div className="resource-head"><div><h2>🎞️ PPT Slideshow</h2><p>Auto-play is ON. Each slide stays for 6 seconds.</p></div><span className={'play-status' + (slidePlaying ? ' playing' : '')}>{slidePlaying ? '▶ Playing' : '⏸ Paused'}</span></div>
+          <div className="slide-progress"><div style={{ width: ((slideIdx + 1) / slides.length * 100) + '%' }} /></div>
+          <section key={slideIdx} className={'slide-stage color-' + ((slideIdx % 8) + 1)}>
+            <span className="slide-count">{slideIdx + 1} / {slides.length}</span>
+            <small>{slide.deck || 'Module ' + selectedModule.id + ' - ' + selectedModule.name}</small>
+            <h2>{slide.title}</h2>
+            <ul>{(slide.bullets || []).map((b, j) => <li key={j}><span>✓</span>{b}</li>)}</ul>
+            {slide.examPoint && <div className="exam-point">🎯 <strong>Exam point:</strong> {slide.examPoint}</div>}
+          </section>
+          <div className="slide-controls">
+            <button className="btn" disabled={slideIdx === 0} onClick={() => { setSlidePlaying(false); setSlideIdx(i => Math.max(0, i - 1)) }}>← Previous</button>
+            {slideIdx >= slides.length - 1 && !slidePlaying ? <button className="btn primary" onClick={() => { setSlideIdx(0); setSlidePlaying(true) }}>↻ Replay Slideshow</button>
+              : <button className="btn primary" onClick={() => setSlidePlaying(p => !p)}>{slidePlaying ? '⏸ Pause' : '▶ Play'}</button>}
+            <button className="btn indigo" disabled={slideIdx >= slides.length - 1} onClick={() => { setSlidePlaying(false); setSlideIdx(i => Math.min(slides.length - 1, i + 1)) }}>Next →</button>
+          </div>
+          <div className="slide-dots">{slides.map((_, i) => <button key={i} aria-label={'Go to slide ' + (i + 1)} className={i === slideIdx ? 'active' : ''} onClick={() => { setSlidePlaying(false); setSlideIdx(i) }} />)}</div>
+        </div>}
+
+        {activeTab === 'Podcast' && <div className="podcast-wrap">
+          <div className="resource-head"><div><h2>🎧 Module Podcast</h2><p>Listen to important points on the go. Resume and speed control are available.</p></div><span className="count-badge">{selectedPodcast ? formatTime(selectedPodcast.duration_seconds) : 'Coming Soon'}</span></div>
+          {selectedPodcast ? <section className={'podcast-player color-' + selectedModule.id}>
+            <div className="podcast-cover">🎧</div>
+            <div className="podcast-main">
+              <span className="module-no">MODULE {selectedModule.id} PODCAST</span>
+              <h2>{selectedPodcast.title}</h2>
+              <p>{selectedPodcast.description || 'All important points of this module explained for easy listening.'}</p>
+              <div className="podcast-meta"><span>⏱️ {formatTime(podcastDur || selectedPodcast.duration_seconds)}</span><span>{canFullPodcast ? '✅ Full podcast unlocked' : '🎁 First 10 minutes free preview'}</span></div>
+              <audio ref={audioRef} className="podcast-audio" controls preload="metadata" src={selectedPodcast.audio_url} onLoadedMetadata={onPodcastLoaded} onTimeUpdate={onPodcastTime} onSeeking={onPodcastTime} onEnded={() => save(podcastPositionKey(selectedModule.id), 0)} />
+              <div className="progress"><div style={{ width: (podcastPreviewLimit ? Math.min(100, podcastPos / podcastPreviewLimit * 100) : 0) + '%' }} /></div>
+              <p className="muted">{formatTime(podcastPos)} / {formatTime(podcastPreviewLimit)}{canFullPodcast ? '' : ' free preview'}</p>
+              <div className="row podcast-speeds"><strong>Speed:</strong>{[0.75, 1, 1.25, 1.5, 2].map(rate => <button key={rate} className={'btn speed-btn' + (podcastRate === rate ? ' primary' : '')} onClick={() => changePodcastRate(rate)}>{rate}x</button>)}<button className="btn" onClick={restartPodcast}>↻ Restart</button></div>
+              {!canFullPodcast && <div className="pack-offer" style={{ marginBottom: 0 }}><div><strong>👑 Listen to the full podcast</strong><span>Module Pack ₹299 or All 8 Modules ₹1,999, lifetime validity</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules</button></div></div>}
+            </div>
+          </section> : <div className="card mastery-card"><span>🎙️</span><div><h3>Podcast coming soon</h3><p>Module {selectedModule.id} podcast is being prepared. Meanwhile revise with FlashCards and CheatSheets.</p></div><button className="btn primary" onClick={() => chooseTab('FlashCards')}>Open FlashCards</button></div>}
         </div>}
 
         {activeTab === 'Practice Quizzes' && <div className="grid">{[1, 2, 3, 4, 5].map(n => {
-          const key = selectedModule.id + '-quiz' + n; const unlocked = n === 1 || unlocks[key]
+          const key = selectedModule.id + '-quiz' + n; const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
           const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n).map(a => a.score))
-          return <div className="card" key={n}><span className="module-no">20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">{n === 1 ? 'Free' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p><button className="btn indigo" onClick={() => requestQuiz(selectedModule, n)}>{unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
+          return <div className={'card quiz-card color-' + n} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p><button className="btn indigo" onClick={() => requestQuiz(selectedModule, n)}>{unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
         })}</div>}
-        {activeTab === 'Grand Test' && <div className="card"><span className="module-no">100Qs</span><h3>Grand Test - Module {selectedModule.id}</h3><p className="muted">Full module test like the final exam pattern. {unlocks[selectedModule.id + '-grand'] ? 'Unlocked' : 'Locked'}</p><button className="btn primary" onClick={() => requestGrand(selectedModule)}>{unlocks[selectedModule.id + '-grand'] ? 'Start Grand Test' : 'Unlock Grand Test'}</button></div>}
+        {activeTab === 'Grand Test' && <div className="card grand-card"><span className="module-no">🏆 100Qs</span><h3>Grand Test - Module {selectedModule.id}</h3><p className="muted">Full module test like the final exam pattern. {hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocks[selectedModule.id + '-grand'] ? 'Unlocked' : 'Locked'}</p><button className="btn primary" onClick={() => requestGrand(selectedModule)}>{unlocks[selectedModule.id + '-grand'] || hasPack(selectedModule.id) ? 'Start Grand Test' : 'Unlock Grand Test'}</button></div>}
       </>)}
 
       {member && view === 'quiz' && quiz && (<>
-        <button className="btn" onClick={() => setView('module')}>Back to Module</button>
-        <h1>Module {quiz.moduleId} - {quiz.type === 'grand' ? 'Grand Test (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (20Qs)'}</h1>
-        {quiz.submitted && <div className="success" style={{ fontSize: 20 }}>Your Score: {quiz.score} / {quiz.questions.length}</div>}
+        <button className="btn" onClick={() => setView(quiz.type === 'weak' ? 'dashboard' : 'module')}>{quiz.type === 'weak' ? 'Back to Dashboard' : 'Back to Module'}</button>
+        <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (20Qs)')}</h1>
+        {quiz.type === 'weak' && <p className="muted">Wrong questions and weak topics will return again until you master them.</p>}
+        {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span></div>}
         {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
           {q.options.map((opt, oi) => {
             let cls = 'quiz-option'; if (quiz.answers[i] === oi) cls += ' selected'
@@ -587,7 +1030,7 @@ export default function App() {
           {quiz.submitted && q.explanation && <p className="muted">{q.explanation}</p>}
         </div>)}
         {!quiz.submitted ? <button className="btn primary" style={{ marginTop: 22, fontSize: 18 }} onClick={submitQuiz}>Submit Test</button>
-          : <button className="btn indigo" style={{ marginTop: 22 }} onClick={() => setView('dashboard')}>Go to Dashboard</button>}
+          : <div className="row" style={{ marginTop: 22 }}>{quiz.type === 'weak' && <button className="btn primary" onClick={() => startWeakPractice(quiz.moduleId, quiz.topic)}>🎯 Practice Weak Topics Again</button>}<button className="btn indigo" onClick={() => setView('dashboard')}>Go to Dashboard</button></div>}
       </>)}
 
       {member && view === 'profile' && (<>
@@ -602,7 +1045,7 @@ export default function App() {
         </div>
       </>)}
     </main>
-    <footer className="footer">Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go<br /><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a></footer>
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><br /><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</p></footer>
     {authModal}{paymentModal}
   </div>)
 }
