@@ -72,6 +72,17 @@ function sampleQuestions(mod) {
 function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN') }
 function formatTime(sec) { const t = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss }
 function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB' }
+const RESOURCE_LABELS = { questions: 'Quiz Questions CSV', resources: 'Resources Excel', podcast: 'Podcast Audio' }
+function detectFileModule(fileName) {
+  const match = String(fileName || '').match(/(?:^|[_\-\s.])(?:module|mod|m)[\s_-]*([1-8])(?=$|[_\-\s.]|[A-Za-z])/i)
+  return match ? Number(match[1]) : null
+}
+function resourceCounts(data) {
+  const r = data || {}
+  return { FlashCards: r.flashcards?.length || 0, Slides: r.slides?.length || 0, Summary: r.summary?.length || 0, CheatSheet: r.cheatsheet?.length || 0, MindMap: r.mindmap?.length || 0 }
+}
+function resourceItemCount(data) { return Object.values(resourceCounts(data)).reduce((sum, n) => sum + n, 0) }
+function formatDateTime(value) { return value ? new Date(value).toLocaleString('en-IN') : 'Before tracker' }
 function unlockAmount(key) {
   if (key === 'all-modules-pack') return 1999
   if (/^module-\d+-pack$/.test(key || '')) return 299
@@ -148,7 +159,7 @@ export default function App() {
   const [resourcesViewed, setResourcesViewed] = useState([])
   const [bank, setBank] = useState(() => load('pronittt_questions_v2', {}))
   const [resourcesData, setResourcesData] = useState(() => load('pronittt_resources_v2', {}))
-  const [contentMeta, setContentMeta] = useState({ questions: {}, resources: {} })
+  const [contentMeta, setContentMeta] = useState({ questions: {}, resources: {}, podcasts: {} })
   const [view, setView] = useState('home')
   const [bannerIdx, setBannerIdx] = useState(0)
   const [authOpen, setAuthOpen] = useState(false)
@@ -180,6 +191,16 @@ export default function App() {
   const [adminActivities, setAdminActivities] = useState([])
   const [adminUnlocks, setAdminUnlocks] = useState([])
   const [adminPayments, setAdminPayments] = useState([])
+  const [uploadHistory, setUploadHistory] = useState([])
+  const [uploadHistoryError, setUploadHistoryError] = useState('')
+  const [historyModule, setHistoryModule] = useState('all')
+  const [historyType, setHistoryType] = useState('all')
+  const [historyStatus, setHistoryStatus] = useState('all')
+  const [historySearch, setHistorySearch] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [pendingMismatchConfirm, setPendingMismatchConfirm] = useState(false)
+  const [podcastMismatchConfirm, setPodcastMismatchConfirm] = useState(false)
   const [leaderboard, setLeaderboard] = useState([])
   const [weakAttempts, setWeakAttempts] = useState([])
   const [packModule, setPackModule] = useState(1)
@@ -211,20 +232,20 @@ export default function App() {
     if (!supabase) return
     try {
       const q = await supabase.from('module_questions').select('*')
-      if (q.data?.length) {
+      if (!q.error) {
         const next = {}; const meta = {}
-        q.data.forEach(r => { next[r.module_id] = r.questions; meta[r.module_id] = r.updated_at })
-        setBank(prev => ({ ...prev, ...next })); setContentMeta(prev => ({ ...prev, questions: meta }))
+        ;(q.data || []).forEach(r => { next[r.module_id] = r.questions; meta[r.module_id] = r.updated_at })
+        setBank(next); setContentMeta(prev => ({ ...prev, questions: meta }))
       }
       const lb = await supabase.from('leaderboard').select('*').order('points', { ascending: false }).limit(10)
       if (lb.data) setLeaderboard(lb.data)
       const pod = await supabase.from('module_podcasts').select('*')
-      if (pod.data?.length) { const next = {}; pod.data.forEach(row => { next[row.module_id] = row }); setPodcasts(next) }
+      if (!pod.error) { const next = {}; const meta = {}; (pod.data || []).forEach(row => { next[row.module_id] = row; meta[row.module_id] = row.updated_at }); setPodcasts(next); setContentMeta(prev => ({ ...prev, podcasts: meta })) }
       const r = await supabase.from('module_resources').select('*')
-      if (r.data?.length) {
+      if (!r.error) {
         const next = {}; const meta = {}
-        r.data.forEach(row => { next[row.module_id] = row.resources; meta[row.module_id] = row.updated_at })
-        setResourcesData(prev => ({ ...prev, ...next })); setContentMeta(prev => ({ ...prev, resources: meta }))
+        ;(r.data || []).forEach(row => { next[row.module_id] = row.resources; meta[row.module_id] = row.updated_at })
+        setResourcesData(next); setContentMeta(prev => ({ ...prev, resources: meta }))
       }
     } catch {}
   }
@@ -294,7 +315,174 @@ export default function App() {
       const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(200); if (ac.data) setAdminActivities(ac.data)
       const un = await supabase.from('unlocks').select('*').order('created_at', { ascending: false }); if (un.data) setAdminUnlocks(un.data)
       const pay = await supabase.from('payments').select('*').order('created_at', { ascending: false }); if (pay.data) setAdminPayments(pay.data)
+      await refreshUploadHistory()
     } catch {}
+  }
+
+  async function refreshUploadHistory() {
+    if (!supabase) return []
+    const { data, error: err } = await supabase
+      .from('upload_history')
+      .select('id,module_id,resource_type,file_name,item_count,counts,status,action,storage_path,uploaded_by,has_snapshot,created_at,updated_at,deleted_at,notes')
+      .order('created_at', { ascending: false })
+      .limit(500)
+    if (err) {
+      setUploadHistoryError('Upload History table is not ready. Run supabase-update-v6-upload-history.sql in Supabase SQL Editor, then refresh Admin.')
+      return []
+    }
+    setUploadHistoryError('')
+    setUploadHistory(data || [])
+    return data || []
+  }
+  function currentSnapshot(moduleId, type) {
+    if (type === 'questions') return bank[moduleId]?.length ? bank[moduleId] : null
+    if (type === 'resources') return resourceItemCount(resourcesData[moduleId]) ? resourcesData[moduleId] : null
+    return podcasts[moduleId] || null
+  }
+  function currentCounts(moduleId, type) {
+    if (type === 'questions') return { Questions: bank[moduleId]?.length || 0 }
+    if (type === 'resources') return resourceCounts(resourcesData[moduleId])
+    const pod = podcasts[moduleId]
+    return pod ? { Duration: formatTime(pod.duration_seconds), Size: formatBytes(pod.file_size) } : {}
+  }
+  function currentItemCount(moduleId, type) {
+    if (type === 'questions') return bank[moduleId]?.length || 0
+    if (type === 'resources') return resourceItemCount(resourcesData[moduleId])
+    return podcasts[moduleId] ? 1 : 0
+  }
+  function activeUploadFor(moduleId, type, rows = uploadHistory) {
+    const row = rows.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active')
+    if (row) return row
+    if (!currentSnapshot(moduleId, type)) return null
+    const updatedAt = type === 'questions' ? contentMeta.questions[moduleId] : type === 'resources' ? contentMeta.resources[moduleId] : contentMeta.podcasts[moduleId] || podcasts[moduleId]?.updated_at
+    return {
+      id: 'existing-' + moduleId + '-' + type,
+      module_id: moduleId,
+      resource_type: type,
+      file_name: type === 'podcast' ? (podcasts[moduleId]?.title || 'Existing podcast (before tracker)') : 'Existing upload (before tracker)',
+      item_count: currentItemCount(moduleId, type),
+      counts: currentCounts(moduleId, type),
+      status: 'active',
+      action: 'existing',
+      storage_path: podcasts[moduleId]?.storage_path || null,
+      uploaded_by: '',
+      has_snapshot: true,
+      created_at: updatedAt || null,
+      updated_at: updatedAt || null,
+      existing: true
+    }
+  }
+  async function archiveCurrentUpload(moduleId, type, status, action) {
+    if (!supabase) return ''
+    const now = new Date().toISOString()
+    const active = uploadHistory.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active')
+    if (active) {
+      const { error: err } = await supabase.from('upload_history').update({ status, action, updated_at: now, deleted_at: status === 'deleted' ? now : null }).eq('id', active.id)
+      return err ? err.message : ''
+    }
+    const snapshot = currentSnapshot(moduleId, type)
+    if (!snapshot) return ''
+    const existing = activeUploadFor(moduleId, type)
+    const { error: err } = await supabase.from('upload_history').insert({
+      module_id: moduleId,
+      resource_type: type,
+      file_name: existing?.file_name || 'Existing upload (before tracker)',
+      item_count: currentItemCount(moduleId, type),
+      counts: currentCounts(moduleId, type),
+      status,
+      action,
+      storage_path: type === 'podcast' ? podcasts[moduleId]?.storage_path || null : null,
+      uploaded_by: user?.email || '',
+      snapshot,
+      has_snapshot: true,
+      created_at: existing?.created_at || now,
+      updated_at: now,
+      deleted_at: status === 'deleted' ? now : null,
+      notes: 'Created automatically from content uploaded before V6 tracker.'
+    })
+    return err ? err.message : ''
+  }
+  async function recordNewUpload(moduleId, type, fileName, itemCount, counts, snapshot, storagePath = null) {
+    if (!supabase) return ''
+    const { error: err } = await supabase.from('upload_history').insert({
+      module_id: moduleId,
+      resource_type: type,
+      file_name: fileName,
+      item_count: itemCount,
+      counts: counts || {},
+      status: 'active',
+      action: 'uploaded',
+      storage_path: storagePath,
+      uploaded_by: user?.email || '',
+      snapshot,
+      has_snapshot: Boolean(snapshot)
+    })
+    return err ? err.message : ''
+  }
+  async function deleteActiveUpload(target) {
+    if (!target || !supabase) return
+    setHistoryBusy(true); setError(''); setMessage('')
+    try {
+      const table = target.resource_type === 'questions' ? 'module_questions' : target.resource_type === 'resources' ? 'module_resources' : 'module_podcasts'
+      const deleted = await supabase.from(table).delete().eq('module_id', target.module_id)
+      if (deleted.error) throw deleted.error
+      const historyError = await archiveCurrentUpload(target.module_id, target.resource_type, 'deleted', 'deleted')
+      if (target.resource_type === 'questions') {
+        setBank(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
+        setContentMeta(prev => { const questions = { ...prev.questions }; delete questions[target.module_id]; return { ...prev, questions } })
+      } else if (target.resource_type === 'resources') {
+        setResourcesData(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
+        setContentMeta(prev => { const resources = { ...prev.resources }; delete resources[target.module_id]; return { ...prev, resources } })
+      } else {
+        setPodcasts(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
+        setContentMeta(prev => { const podcastsMeta = { ...prev.podcasts }; delete podcastsMeta[target.module_id]; return { ...prev, podcasts: podcastsMeta } })
+      }
+      await refreshUploadHistory()
+      setDeleteTarget(null)
+      setMessage('Deleted Module ' + target.module_id + ' ' + RESOURCE_LABELS[target.resource_type] + ' from learner side. History status: Deleted.' + (historyError ? ' History warning: ' + historyError + ' Run supabase-update-v6-upload-history.sql.' : ' You can restore it from Upload History if needed.'))
+      logActivity('Upload deleted', 'Module ' + target.module_id + ' ' + target.resource_type)
+    } catch (err) {
+      setError(err.message || 'Could not delete this upload.')
+    }
+    setHistoryBusy(false)
+  }
+  async function restoreUpload(row) {
+    if (!row || row.existing || !supabase) return
+    if (!window.confirm('Restore this version to Module ' + row.module_id + ' ' + RESOURCE_LABELS[row.resource_type] + '?\n\nFile: ' + row.file_name)) return
+    setHistoryBusy(true); setError(''); setMessage('')
+    try {
+      const found = await supabase.from('upload_history').select('snapshot').eq('id', row.id).maybeSingle()
+      if (found.error) throw found.error
+      if (!found.data?.snapshot) throw new Error('Snapshot is not available for this old version.')
+      const snapshot = found.data.snapshot
+      const now = new Date().toISOString()
+      if (row.resource_type === 'questions') {
+        const saved = await supabase.from('module_questions').upsert({ module_id: row.module_id, questions: snapshot, updated_at: now, updated_by: user.email })
+        if (saved.error) throw saved.error
+        setBank(prev => ({ ...prev, [row.module_id]: snapshot }))
+        setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [row.module_id]: now } }))
+      } else if (row.resource_type === 'resources') {
+        const saved = await supabase.from('module_resources').upsert({ module_id: row.module_id, resources: snapshot, updated_at: now, updated_by: user.email })
+        if (saved.error) throw saved.error
+        setResourcesData(prev => ({ ...prev, [row.module_id]: snapshot }))
+        setContentMeta(prev => ({ ...prev, resources: { ...prev.resources, [row.module_id]: now } }))
+      } else {
+        const podRow = { module_id: row.module_id, title: snapshot.title, description: snapshot.description, audio_url: snapshot.audio_url, storage_path: snapshot.storage_path, duration_seconds: snapshot.duration_seconds || 0, file_size: snapshot.file_size || 0, updated_at: now }
+        const saved = await supabase.from('module_podcasts').upsert(podRow)
+        if (saved.error) throw saved.error
+        setPodcasts(prev => ({ ...prev, [row.module_id]: podRow }))
+        setContentMeta(prev => ({ ...prev, podcasts: { ...prev.podcasts, [row.module_id]: now } }))
+      }
+      const archiveError = await archiveCurrentUpload(row.module_id, row.resource_type, 'replaced', 'replaced')
+      const updated = await supabase.from('upload_history').update({ status: 'active', action: 'restored', updated_at: now, deleted_at: null }).eq('id', row.id)
+      if (updated.error) throw updated.error
+      await refreshUploadHistory()
+      setMessage('Restored Module ' + row.module_id + ' ' + RESOURCE_LABELS[row.resource_type] + ' successfully.' + (archiveError ? ' History warning: ' + archiveError : ''))
+      logActivity('Upload restored', 'Module ' + row.module_id + ' ' + row.resource_type)
+    } catch (err) {
+      setError(err.message || 'Could not restore this version.')
+    }
+    setHistoryBusy(false)
   }
 
   async function signInGoogle() {
@@ -419,7 +607,7 @@ export default function App() {
     const ext = (file.name.split('.').pop() || '').toLowerCase()
     if (!['mp3', 'm4a', 'wav', 'ogg'].includes(ext)) { setError('Please select an MP3, M4A, WAV or OGG podcast audio file.'); return }
     if (file.size > 50 * 1024 * 1024) { setError('Podcast file is above 50 MB. Please compress it to MP3 64-96 kbps and upload again.'); return }
-    setPodcastFile(file); setPodcastDuration(0)
+    setPodcastFile(file); setPodcastDuration(0); setPodcastMismatchConfirm(false)
     const url = URL.createObjectURL(file); const audio = new Audio()
     audio.preload = 'metadata'; audio.src = url
     audio.onloadedmetadata = () => { setPodcastDuration(Math.round(audio.duration || 0)); URL.revokeObjectURL(url) }
@@ -430,6 +618,8 @@ export default function App() {
     if (!supabase) { setError('Supabase is not configured.'); return }
     const current = podcasts[adminModule]
     if (!podcastFile && !current) { setError('Please select a podcast audio file first.'); return }
+    const detectedModule = podcastFile ? detectFileModule(podcastFile.name) : null
+    if (detectedModule && detectedModule !== adminModule && !podcastMismatchConfirm) { setError('Warning: file name looks like Module ' + detectedModule + ', but selected module is Module ' + adminModule + '. Tick the confirmation checkbox only if this is correct.'); return }
     setPodcastUploading(true)
     try {
       let audioUrl = current?.audio_url || ''; let storagePath = current?.storage_path || ''
@@ -445,28 +635,26 @@ export default function App() {
       const row = { module_id: adminModule, title: podcastTitle.trim() || 'Module ' + adminModule + ' Podcast', description: podcastDesc.trim(), audio_url: audioUrl, storage_path: storagePath, duration_seconds: duration, file_size: fileSize, updated_at: new Date().toISOString() }
       const saved = await supabase.from('module_podcasts').upsert(row).select().maybeSingle()
       if (saved.error) throw saved.error
-      if (podcastFile && current?.storage_path && current.storage_path !== storagePath) {
-        try { await supabase.storage.from('podcasts').remove([current.storage_path]) } catch {}
+      let historyWarning = ''
+      if (podcastFile) {
+        const archiveError = await archiveCurrentUpload(adminModule, 'podcast', 'replaced', 'replaced')
+        const recordError = await recordNewUpload(adminModule, 'podcast', podcastFile.name, 1, { Duration: formatTime(duration), Size: formatBytes(fileSize) }, saved.data || row, storagePath)
+        historyWarning = archiveError || recordError
+        await refreshUploadHistory()
       }
       setPodcasts(prev => ({ ...prev, [adminModule]: saved.data || row }))
-      setPodcastFile(null); setMessage('Module ' + adminModule + ' podcast published successfully. Learners can now listen from the Podcast tab.')
+      setContentMeta(prev => ({ ...prev, podcasts: { ...prev.podcasts, [adminModule]: row.updated_at } }))
+      setPodcastFile(null); setPodcastMismatchConfirm(false)
+      setMessage('Module ' + adminModule + ' podcast published successfully. Learners can now listen from the Podcast tab.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v6-upload-history.sql.' : ' Upload History updated.'))
       logActivity('Podcast published', 'Module ' + adminModule)
     } catch (err) {
       setError((err.message || 'Podcast upload failed.') + ' If this is the first podcast upload, run supabase-update-v5-podcast.sql in Supabase SQL Editor.')
     }
     setPodcastUploading(false)
   }
-  async function removePodcast() {
-    const current = podcasts[adminModule]
-    if (!current || !window.confirm('Remove Module ' + adminModule + ' podcast?')) return
-    setError(''); setMessage('')
-    try {
-      const deleted = await supabase.from('module_podcasts').delete().eq('module_id', adminModule)
-      if (deleted.error) throw deleted.error
-      if (current.storage_path) { try { await supabase.storage.from('podcasts').remove([current.storage_path]) } catch {} }
-      setPodcasts(prev => { const next = { ...prev }; delete next[adminModule]; return next })
-      setMessage('Module ' + adminModule + ' podcast removed.')
-    } catch (err) { setError(err.message || 'Could not remove podcast.') }
+  function removePodcast() {
+    const target = activeUploadFor(adminModule, 'podcast')
+    if (target) setDeleteTarget(target)
   }
   function podcastPositionKey(moduleId) { return 'pronittt_podcast_' + (user?.id || 'guest') + '_' + moduleId }
   function onPodcastLoaded() {
@@ -491,7 +679,7 @@ export default function App() {
   function changePodcastRate(rate) { setPodcastRate(rate); if (audioRef.current) audioRef.current.playbackRate = rate }
   function restartPodcast() { if (audioRef.current) { audioRef.current.currentTime = 0; setPodcastPos(0); save(podcastPositionKey(selectedModule.id), 0); audioRef.current.play() } }
 
-  async function parseQuestionsFile(file) {
+  async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false) {
     setError(''); setMessage('')
     const rows = parseCSV(await file.text())
     const start = rows[0] && /question/i.test(rows[0][0]) ? 1 : 0
@@ -505,9 +693,11 @@ export default function App() {
       else questions.push(q)
     })
     if (questions.length < 20) errors.push('Minimum 20 valid questions required. Found ' + questions.length)
-    setPending({ type: 'questions', moduleId: adminModule, fileName: file.name, data: questions, counts: { Questions: questions.length }, errors: errors.slice(0, 20) })
+    setPendingMismatchConfirm(false)
+    setPending({ type: 'questions', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name), data: questions, counts: { Questions: questions.length }, errors: errors.slice(0, 20) })
+    if (openPreview) setAdminTab('Upload Content')
   }
-  async function parseResourcesFile(file) {
+  async function parseResourcesFile(file, moduleId = adminModule, openPreview = false) {
     setError(''); setMessage('')
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
     const sheetRows = name => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' }) : null
@@ -527,25 +717,37 @@ export default function App() {
       mindmap: mapRows('MindMap', r => ({ branch: txt(r.Main_Branch), sub: txt(r.Sub_Branch), point: txt(r.Key_Point) }), ['branch', 'sub'])
     }
     const counts = { FlashCards: data.flashcards.length, Slides: data.slides.length, Summary: data.summary.length, CheatSheet: data.cheatsheet.length, MindMap: data.mindmap.length }
-    setPending({ type: 'resources', moduleId: adminModule, fileName: file.name, data, counts, errors: errors.slice(0, 20) })
+    setPendingMismatchConfirm(false)
+    setPending({ type: 'resources', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name), data, counts, errors: errors.slice(0, 20) })
+    if (openPreview) setAdminTab('Upload Content')
   }
   async function publishPending() {
     if (!pending || pending.errors.length) return
-    const now = new Date().toISOString()
-    if (pending.type === 'questions') {
-      setBank(prev => ({ ...prev, [pending.moduleId]: pending.data }))
-      const { error: err } = await supabase.from('module_questions').upsert({ module_id: pending.moduleId, questions: pending.data, updated_at: now, updated_by: user.email })
-      if (err) { setError('Saved in this browser, but Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
-      setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [pending.moduleId]: now } }))
-      setMessage('Module ' + pending.moduleId + ' questions published: ' + pending.data.length + ' questions.')
-    } else {
-      setResourcesData(prev => ({ ...prev, [pending.moduleId]: pending.data }))
-      const { error: err } = await supabase.from('module_resources').upsert({ module_id: pending.moduleId, resources: pending.data, updated_at: now, updated_by: user.email })
-      if (err) { setError('Saved in this browser, but Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
-      setContentMeta(prev => ({ ...prev, resources: { ...prev.resources, [pending.moduleId]: now } }))
-      setMessage('Module ' + pending.moduleId + ' resources published successfully.')
+    if (pending.detectedModule && pending.detectedModule !== pending.moduleId && !pendingMismatchConfirm) {
+      setError('Warning: file name looks like Module ' + pending.detectedModule + ', but selected module is Module ' + pending.moduleId + '. Tick the confirmation checkbox only if this is correct.')
+      return
     }
-    setPending(null); setError('')
+    setError(''); setMessage('')
+    const now = new Date().toISOString()
+    const type = pending.type
+    if (type === 'questions') {
+      const { error: err } = await supabase.from('module_questions').upsert({ module_id: pending.moduleId, questions: pending.data, updated_at: now, updated_by: user.email })
+      if (err) { setError('Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
+      setBank(prev => ({ ...prev, [pending.moduleId]: pending.data }))
+      setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [pending.moduleId]: now } }))
+    } else {
+      const { error: err } = await supabase.from('module_resources').upsert({ module_id: pending.moduleId, resources: pending.data, updated_at: now, updated_by: user.email })
+      if (err) { setError('Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
+      setResourcesData(prev => ({ ...prev, [pending.moduleId]: pending.data }))
+      setContentMeta(prev => ({ ...prev, resources: { ...prev.resources, [pending.moduleId]: now } }))
+    }
+    const archiveError = await archiveCurrentUpload(pending.moduleId, type, 'replaced', 'replaced')
+    const itemCount = type === 'questions' ? pending.data.length : Object.values(pending.counts).reduce((sum, n) => sum + n, 0)
+    const recordError = await recordNewUpload(pending.moduleId, type, pending.fileName, itemCount, pending.counts, pending.data)
+    await refreshUploadHistory()
+    const historyWarning = archiveError || recordError
+    setMessage('Module ' + pending.moduleId + ' ' + RESOURCE_LABELS[type] + ' published successfully.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v6-upload-history.sql.' : ' Upload History updated.'))
+    setPending(null); setPendingMismatchConfirm(false); setError('')
   }
 
   const banner = BANNERS[bannerIdx]
@@ -757,6 +959,80 @@ export default function App() {
       </div>
     </>)
 
+    const allActiveUploads = MODULES.flatMap(mod => ['questions', 'resources', 'podcast'].map(type => activeUploadFor(mod.id, type)).filter(Boolean))
+    const allVersionRows = [...uploadHistory, ...allActiveUploads.filter(x => x.existing)].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+    const matchesHistoryFilters = row => {
+      const search = historySearch.trim().toLowerCase()
+      return (historyModule === 'all' || row.module_id === Number(historyModule)) &&
+        (historyType === 'all' || row.resource_type === historyType) &&
+        (!search || String(row.file_name || '').toLowerCase().includes(search) || String(row.uploaded_by || '').toLowerCase().includes(search))
+    }
+    const filteredActiveUploads = allActiveUploads.filter(row => matchesHistoryFilters(row) && (historyStatus === 'all' || historyStatus === 'active'))
+    const filteredHistoryRows = allVersionRows.filter(row => matchesHistoryFilters(row) && (historyStatus === 'all' || row.status === historyStatus))
+    const replacedCount = allVersionRows.filter(x => x.status === 'replaced').length
+    const deletedCount = allVersionRows.filter(x => x.status === 'deleted').length
+    const lastUpload = allVersionRows.find(x => x.created_at)
+    const countsText = row => {
+      const counts = row.counts || {}
+      const parts = Object.entries(counts).filter(([, v]) => v !== '' && v !== 0).map(([k, v]) => k + ': ' + v)
+      return parts.length ? parts.join(' • ') : (row.item_count ? row.item_count + ' items' : '-')
+    }
+    const replaceControl = row => {
+      if (row.resource_type === 'podcast') {
+        return <button className="btn small-btn" onClick={() => { setAdminModule(row.module_id); setPending(null); setAdminTab('Upload Content'); setMessage('Module ' + row.module_id + ' selected. Choose the correct podcast file in Podcast Audio card and publish.') }}>Replace / Update</button>
+      }
+      const accept = row.resource_type === 'questions' ? '.csv' : '.xlsx,.xls'
+      return <label className="btn small-btn file-btn">Replace / Update<input type="file" accept={accept} onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; setAdminModule(row.module_id); if (row.resource_type === 'questions') parseQuestionsFile(file, row.module_id, true); else parseResourcesFile(file, row.module_id, true) }} /></label>
+    }
+    const uploadHistorySection = (<>
+      <div className="history-hero">
+        <div><span className="banner-tag">V6 ADMIN CONTROL</span><h2>🗂️ Upload History & Tracker</h2><p>Module-wise active files, replaced versions and deleted uploads. Wrong file upload ayithe ikkada nunchi delete cheyyi, correct file tho replace cheyyi.</p></div>
+        <button className="btn indigo" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); await loadContent(); await refreshUploadHistory(); setHistoryBusy(false); setMessage('Upload History refreshed.') }}>{historyBusy ? 'Refreshing...' : '↻ Refresh Tracker'}</button>
+      </div>
+      {uploadHistoryError && <div className="error">{uploadHistoryError} Existing active uploads still kanipisthayi, delete kuda work avuthundi. History save avvalante SQL run cheyyali.</div>}
+      <div className="grid history-stats">
+        <div className="card stat-card stat-1"><span>🗂️</span><h3>Total Versions</h3><p>{allVersionRows.length}</p><small>All recorded uploads</small></div>
+        <div className="card stat-card stat-3"><span>✅</span><h3>Active Uploads</h3><p>{allActiveUploads.length}</p><small>Learners ki ippudu kanipinchevi</small></div>
+        <div className="card stat-card stat-4"><span>🔁</span><h3>Replaced</h3><p>{replacedCount}</p><small>Old versions, restore cheyyochu</small></div>
+        <div className="card stat-card stat-2"><span>🗑️</span><h3>Deleted</h3><p>{deletedCount}</p><small>Learner side nunchi removed</small></div>
+      </div>
+      <p className="muted"><strong>Last upload:</strong> {lastUpload ? 'Module ' + lastUpload.module_id + ' • ' + RESOURCE_LABELS[lastUpload.resource_type] + ' • ' + lastUpload.file_name + ' • ' + formatDateTime(lastUpload.created_at) : 'No uploads yet'}</p>
+      <div className="card history-filters">
+        <div><label>Module</label><select value={historyModule} onChange={e => setHistoryModule(e.target.value)}><option value="all">All Modules</option>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id}</option>)}</select></div>
+        <div><label>Resource Type</label><select value={historyType} onChange={e => setHistoryType(e.target.value)}><option value="all">All Resources</option><option value="questions">Quiz Questions CSV</option><option value="resources">Resources Excel</option><option value="podcast">Podcast Audio</option></select></div>
+        <div><label>Status</label><select value={historyStatus} onChange={e => setHistoryStatus(e.target.value)}><option value="all">All Status</option><option value="active">Active</option><option value="replaced">Replaced</option><option value="deleted">Deleted</option></select></div>
+        <div><label>Search File / Admin</label><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="M2_Questions.csv" /></div>
+      </div>
+
+      <h2 className="section-title">✅ Current Active Uploads ({filteredActiveUploads.length})</h2>
+      <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Module</th><th>Resource</th><th>File Name</th><th>Items / Counts</th><th>Uploaded</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>{filteredActiveUploads.map(row => <tr key={row.id}>
+        <td><strong>Module {row.module_id}</strong><br /><small>{MODULES[row.module_id - 1]?.name}</small></td>
+        <td><strong>{RESOURCE_LABELS[row.resource_type]}</strong>{row.existing && <><br /><small>Before V6 tracker</small></>}</td>
+        <td className="file-name">{row.file_name}</td>
+        <td>{countsText(row)}</td>
+        <td>{formatDateTime(row.created_at)}{row.uploaded_by && <><br /><small>{row.uploaded_by}</small></>}</td>
+        <td><span className="status-pill active">Active</span></td>
+        <td><div className="history-actions">{replaceControl(row)}<button className="btn danger-btn small-btn" disabled={historyBusy} onClick={() => setDeleteTarget(row)}>Delete</button></div></td>
+      </tr>)}</tbody></table></div>
+      {!filteredActiveUploads.length && <p className="muted">Ee filter ki active uploads levu.</p>}</div>
+
+      <h2 className="section-title">🕘 Full Upload History ({filteredHistoryRows.length})</h2>
+      <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Module</th><th>Resource</th><th>File Name</th><th>Items / Counts</th><th>Uploaded</th><th>Last Action</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>{filteredHistoryRows.map(row => <tr key={row.id}>
+        <td><strong>Module {row.module_id}</strong></td>
+        <td>{RESOURCE_LABELS[row.resource_type]}</td>
+        <td className="file-name">{row.file_name}</td>
+        <td>{countsText(row)}</td>
+        <td>{formatDateTime(row.created_at)}{row.uploaded_by && <><br /><small>{row.uploaded_by}</small></>}</td>
+        <td>{row.action || row.status}<br /><small>{formatDateTime(row.updated_at || row.created_at)}</small></td>
+        <td><span className={'status-pill ' + row.status}>{row.status}</span></td>
+        <td>{row.status !== 'active' && !row.existing && row.has_snapshot ? <button className="btn indigo small-btn" disabled={historyBusy} onClick={() => restoreUpload(row)}>Restore</button> : <span className="muted">-</span>}</td>
+      </tr>)}</tbody></table></div>
+      {!filteredHistoryRows.length && <p className="muted">Ee filter ki history rows levu.</p>}
+      <p className="muted">Delete cheste learner side content remove avuthundi. Snapshot history lo untundi kabatti tappu ga delete ayithe Restore cheyyochu. Podcast audio storage file kuda restore kosam hidden ga untundi, learner ki kanipinchadu.</p></div>
+    </>)
+
     return (<div>{musicButton}
       <header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>ADMIN PANEL</span></button>
         {user && <div className="header-actions"><span>{user.email}</span><button className="btn ghost" onClick={logout}>Logout</button></div>}
@@ -778,13 +1054,13 @@ export default function App() {
           <h1>Admin Panel</h1>
           {message && <div className="success">{message}</div>}
           {error && <div className="error">{error}</div>}
-          <div className="tabs">{['Statistics', 'Upload Content', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t}</button>)}</div>
+          <div className="tabs">{['Statistics', 'Upload Content', 'Upload History', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t}</button>)}</div>
 
           {adminTab === 'Statistics' && adminStatsSection}
           {adminTab === 'Upload Content' && (<>
             <div className="card">
               <label>Select Module</label>
-              <select value={adminModule} onChange={e => { setAdminModule(Number(e.target.value)); setPending(null) }}>
+              <select value={adminModule} onChange={e => { setAdminModule(Number(e.target.value)); setPending(null); setPodcastMismatchConfirm(false) }}>
                 {MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}
               </select>
             </div>
@@ -793,13 +1069,13 @@ export default function App() {
                 <h3>1. Quiz Questions CSV</h3>
                 <p className="muted">File name example: M{adminModule}_Questions.csv<br />Current: {(bank[adminModule] || []).length} questions{contentMeta.questions[adminModule] ? ' - Updated ' + new Date(contentMeta.questions[adminModule]).toLocaleString() : ''}</p>
                 <p className="muted">Columns: question, optionA, optionB, optionC, optionD, answer, explanation</p>
-                <input type="file" accept=".csv" onChange={e => e.target.files[0] && parseQuestionsFile(e.target.files[0])} />
+                <input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file) }} />
               </div>
               <div className="card">
                 <h3>2. Resources Excel</h3>
                 <p className="muted">File name example: M{adminModule}_Resources.xlsx<br />Current: {resCounts(adminModule)}{contentMeta.resources[adminModule] ? ' - Updated ' + new Date(contentMeta.resources[adminModule]).toLocaleString() : ''}</p>
                 <p className="muted">Sheets: Flashcards, Slides_PPT, Summary, CheatSheet, MindMap</p>
-                <input type="file" accept=".xlsx,.xls" onChange={e => e.target.files[0] && parseResourcesFile(e.target.files[0])} />
+                <input type="file" accept=".xlsx,.xls" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseResourcesFile(file) }} />
               </div>
               <div className="card podcast-upload-card">
                 <h3>3. 🎧 Podcast Audio</h3>
@@ -810,8 +1086,9 @@ export default function App() {
                 <label>Podcast Description</label>
                 <textarea rows="3" value={podcastDesc} onChange={e => setPodcastDesc(e.target.value)} placeholder="What important topics are covered in this podcast?" />
                 <label>Audio File</label>
-                <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => e.target.files[0] && selectPodcastFile(e.target.files[0])} />
+                <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) selectPodcastFile(file) }} />
                 {podcastFile && <div className="success">Selected: {podcastFile.name} - {formatBytes(podcastFile.size)}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
+                {podcastFile && detectFileModule(podcastFile.name) && detectFileModule(podcastFile.name) !== adminModule && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> File name Module {detectFileModule(podcastFile.name)} la undi, kani selected Module {adminModule}.<label className="check-label"><input type="checkbox" checked={podcastMismatchConfirm} onChange={e => setPodcastMismatchConfirm(e.target.checked)} /> Avunu, ee file Module {adminModule} ke correct. Publish cheyyi.</label></div>}
                 {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls preload="metadata" src={podcasts[adminModule].audio_url} />}
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn primary" disabled={podcastUploading} onClick={publishPodcast}>{podcastUploading ? 'Uploading Podcast...' : podcasts[adminModule] && !podcastFile ? 'Update Podcast Details' : 'Upload & Publish Podcast'}</button>
@@ -820,17 +1097,21 @@ export default function App() {
               </div>
             </div>
             {pending && <div className="card" style={{ marginTop: 16 }}>
+              <div className="publish-module-banner">Publishing to <strong>MODULE {pending.moduleId}</strong><span>{MODULES[pending.moduleId - 1]?.name}</span></div>
               <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? 'Questions CSV' : 'Resources Excel'}</h3>
               <p className="muted">File: {pending.fileName}</p>
+              {pending.detectedModule && pending.detectedModule !== pending.moduleId && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> File name Module {pending.detectedModule} la undi, kani selected Module {pending.moduleId}.<label className="check-label"><input type="checkbox" checked={pendingMismatchConfirm} onChange={e => setPendingMismatchConfirm(e.target.checked)} /> Avunu, ee file Module {pending.moduleId} ke correct. Publish cheyyi.</label></div>}
               {Object.entries(pending.counts).map(([k, v]) => <p key={k}><strong>{k}:</strong> {v}</p>)}
               {pending.errors.length > 0 ? <div className="error">{pending.errors.map((e, i) => <div key={i}>{e}</div>)}</div>
                 : <div className="success">No errors. Ready to publish. Only Module {pending.moduleId} will update.</div>}
               <div className="row" style={{ marginTop: 16 }}>
-                <button className="btn primary" disabled={pending.errors.length > 0} onClick={publishPending}>Publish Module {pending.moduleId}</button>
-                <button className="btn" onClick={() => setPending(null)}>Cancel</button>
+                <button className="btn primary" disabled={pending.errors.length > 0 || (pending.detectedModule && pending.detectedModule !== pending.moduleId && !pendingMismatchConfirm)} onClick={publishPending}>Publish Module {pending.moduleId}</button>
+                <button className="btn" onClick={() => { setPending(null); setPendingMismatchConfirm(false) }}>Cancel</button>
               </div>
             </div>}
           </>)}
+
+          {adminTab === 'Upload History' && uploadHistorySection}
 
           {adminTab === 'Members' && <div className="card">
             <div className="row spread"><h3>Registered Members ({adminProfiles.length})</h3><button className="btn indigo" onClick={exportMembers}>Export CSV</button></div>
@@ -848,6 +1129,21 @@ export default function App() {
           {adminTab === 'Activities' && <div className="card"><h3>Member Activities</h3>
             {adminActivities.map((a, i) => <p key={i}><strong>{a.action}</strong> - {a.email} - {a.details} <span className="muted">{a.created_at ? new Date(a.created_at).toLocaleString() : ''}</span></p>)}
           </div>}
+          {deleteTarget && <div className="modal-bg"><div className="modal delete-modal">
+            <button className="close" onClick={() => setDeleteTarget(null)}>x</button>
+            <h2>🗑️ Delete Upload?</h2>
+            <div className="delete-summary">
+              <p><strong>Module:</strong> Module {deleteTarget.module_id} - {MODULES[deleteTarget.module_id - 1]?.name}</p>
+              <p><strong>Resource:</strong> {RESOURCE_LABELS[deleteTarget.resource_type]}</p>
+              <p><strong>File:</strong> {deleteTarget.file_name}</p>
+              <p><strong>Items:</strong> {countsText(deleteTarget)}</p>
+            </div>
+            <div className="warning-box">Ee content learner side nunchi immediate ga remove avuthundi. History lo <strong>Deleted</strong> ani save avuthundi. Tappu ga delete ayithe Upload History nunchi Restore cheyyochu.</div>
+            <div className="row" style={{ marginTop: 18 }}>
+              <button className="btn danger-btn" disabled={historyBusy} onClick={() => deleteActiveUpload(deleteTarget)}>{historyBusy ? 'Deleting...' : 'Yes, Delete from Learner Side'}</button>
+              <button className="btn" disabled={historyBusy} onClick={() => setDeleteTarget(null)}>Cancel</button>
+            </div>
+          </div></div>}
         </>)}
       </main>
     </div>)
