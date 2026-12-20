@@ -1,3 +1,4 @@
+-- V7 NOTE: Multi Grand Test kosam supabase-update-v7-multi-grand-tests.sql kuda run cheyyali.
 -- Pro-NITTT V6 update: Upload History, Delete, Replace, Restore
 -- Run once in Supabase > SQL Editor > New query > Run.
 -- Safe to run again.
@@ -40,7 +41,8 @@ create index if not exists upload_history_created_idx
 with ranked as (
   select id,
          row_number() over (
-           partition by module_id, resource_type
+           partition by module_id, resource_type,
+             case when resource_type = 'questions' then coalesce(counts ->> 'SetNo', '1') else '' end
            order by created_at desc, id desc
          ) as rn
   from public.upload_history
@@ -51,9 +53,13 @@ set status = 'replaced', action = 'replaced', updated_at = now()
 from ranked r
 where h.id = r.id and r.rn > 1;
 
-create unique index if not exists upload_history_one_active_idx
+create unique index if not exists upload_history_one_active_question_set_idx
+  on public.upload_history(module_id, (coalesce(counts ->> 'SetNo', '1')))
+  where status = 'active' and resource_type = 'questions';
+
+create unique index if not exists upload_history_one_active_resource_idx
   on public.upload_history(module_id, resource_type)
-  where status = 'active';
+  where status = 'active' and resource_type in ('resources', 'podcast');
 
 alter table public.upload_history enable row level security;
 

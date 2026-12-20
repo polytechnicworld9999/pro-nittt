@@ -1,3 +1,59 @@
+# Pro-NITTT V7 - 5+ Grand Tests per Module
+
+## V7 main rule
+- Prathi **100Qs CSV = 1 separate Grand Test set**.
+- Patha CSV already unte adi **Grand Test 1**.
+- Kottha CSV upload cheste **Grand Test 2**, tarvatha **3, 4, 5, 6...** create avuthayi.
+- Kottha set upload chesina **patha Grand Tests replace avvavu**.
+- Each module ki **5+ Grand Tests** add cheyyochu, limit ledu.
+- Each set lo module topics anni cover ayyela 100Qs undali.
+
+## Practice Quiz numbering
+- Grand Test 1 CSV -> Practice Quiz **1-5**
+- Grand Test 2 CSV -> Practice Quiz **6-10**
+- Grand Test 3 CSV -> Practice Quiz **11-15**
+- Grand Test 4 CSV -> Practice Quiz **16-20**
+- Grand Test 5 CSV -> Practice Quiz **21-25**
+- Grand Test 6 CSV -> Practice Quiz **26-30**, ila continue.
+
+## First deployment steps (important order)
+1. Supabase > SQL Editor > New query.
+2. `supabase-update-v7-multi-grand-tests.sql` full copy chesi **Run** cheyyi.
+3. Result lo module-wise active Grand Tests count kanipistundi. Existing questions unna modules lo Grand Test 1 create avuthundi.
+4. GitHub repo lo V7 files upload/replace cheyyi. Especially `src/App.jsx`, `src/styles.css`, `index.html`, `package.json`.
+5. Vercel deploy complete ayyaka https://pro-nittt.vercel.app/admin open cheyyi.
+6. Admin > Upload Content > Module select cheyyi.
+7. Card lo current Grand Tests count and next Grand Test number kanipistundi.
+8. Kottha 100Qs CSV select cheyyi. Preview lo **New Grand Test 2/3/4...** ani confirm chesi Publish cheyyi.
+
+
+> **SQL error fix:** `column "type" does not exist` or `column p.dept does not exist` ani vaste, ee updated V7 SQL ni malli full ga run cheyyi. Patha attempts/profiles tables ki missing columns automatic ga add avuthayi. Safe to run again.
+
+## CSV rules
+- Exactly **100 valid questions** undali. 99 or 101 unte publish avvadu.
+- Columns: `question, optionA, optionB, optionC, optionD, answer, explanation, topic`
+- `topic` optional, kani weak-topic tracking kosam ivvadam best.
+- Same CSV lo duplicate question unte error vasthundi.
+- Already unna Grand Test tho 90+ questions same unte duplicate set ani publish block avuthundi.
+- File name example: `M2_Set2_Questions.csv`, `M2_Set3_Questions.csv`.
+
+## Replace / Delete / Restore
+- Normal upload = **new Grand Test add**.
+- Upload Content lo unna set card lo **Replace This Set** click chesthene aa set replace avuthundi.
+- **Delete This Set** aa Grand Test matrame remove chestundi. Migatha sets safe.
+- Upload History lo Grand Test 1, 2, 3 separate rows ga kanipisthayi.
+- Deleted/replaced set ni History nunchi Restore cheyyochu.
+
+## Pricing / unlocks
+- Practice Quiz 1 free.
+- Other Practice Quizzes: ₹10 each.
+- Each Grand Test: ₹50 each.
+- Module Pack ₹299: aa module lo current + future anni Practice Quizzes and Grand Tests unlock.
+- All 8 Modules Pack ₹1,999: anni modules lo current + future anni Grand Tests unlock.
+- Patha Grand Test 1 unlock chesina learner ki Grand Test 1 open ga ne untundi.
+
+---
+
 # Pro-NITTT - Google Login + Per Module Upload Version
 
 ## Kottha features

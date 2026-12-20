@@ -41,7 +41,7 @@ const BANNERS = [
 ]
 
 const BANNER_ICONS = ['🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '👑', '🔥', '🎧', '📱']
-const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Test' }
+const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
 function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback } catch { return fallback } }
@@ -86,14 +86,14 @@ function formatDateTime(value) { return value ? new Date(value).toLocaleString('
 function unlockAmount(key) {
   if (key === 'all-modules-pack') return 1999
   if (/^module-\d+-pack$/.test(key || '')) return 299
-  if (/-grand$/.test(key || '')) return 50
+  if (/-grand\d*$/.test(key || '')) return 50
   if (/-quiz\d+$/.test(key || '')) return 10
   return 0
 }
 function planLabel(key) {
   if (key === 'all-modules-pack') return 'All 8 Modules Pack'
   const pack = String(key || '').match(/^module-(\d+)-pack$/); if (pack) return 'Module ' + pack[1] + ' Pack'
-  const grand = String(key || '').match(/^(\d+)-grand$/); if (grand) return 'Module ' + grand[1] + ' Grand Test'
+  const grand = String(key || '').match(/^(\d+)-grand(\d+)?$/); if (grand) return 'Module ' + grand[1] + ' Grand Test ' + (grand[2] || 1)
   const quiz = String(key || '').match(/^(\d+)-quiz(\d+)$/); if (quiz) return 'Module ' + quiz[1] + ' Quiz ' + quiz[2]
   return key || '-'
 }
@@ -113,12 +113,16 @@ function questionTopic(q, moduleId, index = 0) {
 function moduleProgress(data, moduleId) {
   if (!data) return 0
   const attempts = data.attempts || []
-  const quizzes = new Set(attempts.filter(a => a.moduleId === moduleId && a.type === 'quiz').map(a => a.quizNo)).size
-  const grand = attempts.some(a => a.moduleId === moduleId && a.type === 'grand') ? 20 : 0
+  const quizzes = Math.min(5, new Set(attempts.filter(a => a.moduleId === moduleId && a.type === 'quiz').map(a => a.quizNo)).size)
+  const grand = Math.min(5, new Set(attempts.filter(a => a.moduleId === moduleId && a.type === 'grand').map(a => a.quizNo || 1)).size) * 4
   const flash = Math.min(10, (data.flashViewed || {})[moduleId] || 0)
   const resources = Math.min(6, (data.resourcesViewed || []).filter(r => r.startsWith(moduleId + ':')).length) * 2
   return Math.min(100, Math.round(quizzes * 12 + grand + flash + resources))
 }
+
+function practiceRange(setNo) { const start = (Number(setNo) - 1) * 5 + 1; return [start, start + 4] }
+function grandUnlockKey(moduleId, setNo) { return Number(setNo) === 1 ? moduleId + '-grand' : moduleId + '-grand' + setNo }
+function historySetNo(row) { return Number(row?.set_no || row?.counts?.SetNo || row?.counts?.set_no || (row?.resource_type === 'questions' ? 1 : 0)) }
 
 function LegalPage({ type }) {
   const privacy = type === 'privacy'
@@ -158,6 +162,8 @@ export default function App() {
   const [flashViewed, setFlashViewed] = useState({})
   const [resourcesViewed, setResourcesViewed] = useState([])
   const [bank, setBank] = useState(() => load('pronittt_questions_v2', {}))
+  const [questionSets, setQuestionSets] = useState({})
+  const [questionSetsError, setQuestionSetsError] = useState('')
   const [resourcesData, setResourcesData] = useState(() => load('pronittt_resources_v2', {}))
   const [contentMeta, setContentMeta] = useState({ questions: {}, resources: {}, podcasts: {} })
   const [view, setView] = useState('home')
@@ -237,6 +243,14 @@ export default function App() {
         ;(q.data || []).forEach(r => { next[r.module_id] = r.questions; meta[r.module_id] = r.updated_at })
         setBank(next); setContentMeta(prev => ({ ...prev, questions: meta }))
       }
+      const qs = await supabase.from('module_question_sets').select('*').order('module_id', { ascending: true }).order('set_no', { ascending: true })
+      if (!qs.error) {
+        const grouped = {}
+        ;(qs.data || []).forEach(row => { grouped[row.module_id] = [...(grouped[row.module_id] || []), row] })
+        setQuestionSets(grouped); setQuestionSetsError('')
+      } else {
+        setQuestionSetsError('Multi Grand Test table is not ready. Run supabase-update-v7-multi-grand-tests.sql in Supabase SQL Editor, then refresh.')
+      }
       const lb = await supabase.from('leaderboard').select('*').order('points', { ascending: false }).limit(10)
       if (lb.data) setLeaderboard(lb.data)
       const pod = await supabase.from('module_podcasts').select('*')
@@ -315,6 +329,7 @@ export default function App() {
       const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(200); if (ac.data) setAdminActivities(ac.data)
       const un = await supabase.from('unlocks').select('*').order('created_at', { ascending: false }); if (un.data) setAdminUnlocks(un.data)
       const pay = await supabase.from('payments').select('*').order('created_at', { ascending: false }); if (pay.data) setAdminPayments(pay.data)
+      await loadContent()
       await refreshUploadHistory()
     } catch {}
   }
@@ -327,71 +342,120 @@ export default function App() {
       .order('created_at', { ascending: false })
       .limit(500)
     if (err) {
-      setUploadHistoryError('Upload History table is not ready. Run supabase-update-v6-upload-history.sql in Supabase SQL Editor, then refresh Admin.')
+      setUploadHistoryError('Upload History table is not ready. Run supabase-update-v7-multi-grand-tests.sql in Supabase SQL Editor, then refresh Admin.')
       return []
     }
     setUploadHistoryError('')
     setUploadHistory(data || [])
     return data || []
   }
-  function currentSnapshot(moduleId, type) {
-    if (type === 'questions') return bank[moduleId]?.length ? bank[moduleId] : null
+  function rawQuestionSets(moduleId) {
+    return [...(questionSets[moduleId] || [])].sort((a, b) => Number(a.set_no) - Number(b.set_no))
+  }
+  function activeQuestionSets(moduleId, includeSample = false) {
+    const raw = rawQuestionSets(moduleId)
+    const rows = raw.filter(row => row.status !== 'deleted' && Array.isArray(row.questions) && row.questions.length)
+      .map(row => ({ ...row, set_no: Number(row.set_no), title: row.title || 'Grand Test ' + row.set_no }))
+    if (!rows.some(row => row.set_no === 1) && !raw.some(row => Number(row.set_no) === 1) && bank[moduleId]?.length) {
+      rows.push({ module_id: moduleId, set_no: 1, title: 'Grand Test 1', file_name: 'Existing Questions CSV', questions: bank[moduleId], question_count: bank[moduleId].length, status: 'active', updated_at: contentMeta.questions[moduleId] || null, legacy: true })
+    }
+    rows.sort((a, b) => a.set_no - b.set_no)
+    if (!rows.length && includeSample) {
+      const mod = MODULES.find(m => m.id === moduleId)
+      return [{ module_id: moduleId, set_no: 1, title: 'Grand Test 1', file_name: 'Sample Questions', questions: sampleQuestions(mod), question_count: 100, status: 'active', sample: true }]
+    }
+    return rows
+  }
+  function nextQuestionSetNo(moduleId) {
+    const nums = rawQuestionSets(moduleId).map(row => Number(row.set_no) || 0)
+    if (bank[moduleId]?.length && !nums.includes(1)) nums.push(1)
+    return Math.max(0, ...nums) + 1
+  }
+  function questionSetFor(moduleId, setNo) {
+    return activeQuestionSets(moduleId, true).find(row => row.set_no === Number(setNo)) || activeQuestionSets(moduleId, true)[0]
+  }
+  function allModuleQuestions(moduleId) {
+    const sets = activeQuestionSets(moduleId, true)
+    return sets.flatMap(set => set.questions.map((q, i) => ({ ...q, moduleId, setNo: set.set_no, topic: questionTopic(q, moduleId, i), questionKey: questionKey(moduleId, q) })))
+  }
+  function upsertQuestionSetState(row) {
+    setQuestionSets(prev => {
+      const rows = [...(prev[row.module_id] || []).filter(x => Number(x.set_no) !== Number(row.set_no)), row]
+        .sort((a, b) => Number(a.set_no) - Number(b.set_no))
+      return { ...prev, [row.module_id]: rows }
+    })
+  }
+  function currentSnapshot(moduleId, type, setNo = 1) {
+    if (type === 'questions') return activeQuestionSets(moduleId).find(row => row.set_no === Number(setNo))?.questions || null
     if (type === 'resources') return resourceItemCount(resourcesData[moduleId]) ? resourcesData[moduleId] : null
     return podcasts[moduleId] || null
   }
-  function currentCounts(moduleId, type) {
-    if (type === 'questions') return { Questions: bank[moduleId]?.length || 0 }
+  function currentCounts(moduleId, type, setNo = 1) {
+    if (type === 'questions') { const range = practiceRange(setNo); return { Questions: currentSnapshot(moduleId, type, setNo)?.length || 0, GrandTest: Number(setNo), SetNo: Number(setNo), PracticeQuizzes: range[0] + '-' + range[1] } }
     if (type === 'resources') return resourceCounts(resourcesData[moduleId])
     const pod = podcasts[moduleId]
     return pod ? { Duration: formatTime(pod.duration_seconds), Size: formatBytes(pod.file_size) } : {}
   }
-  function currentItemCount(moduleId, type) {
-    if (type === 'questions') return bank[moduleId]?.length || 0
+  function currentItemCount(moduleId, type, setNo = 1) {
+    if (type === 'questions') return currentSnapshot(moduleId, type, setNo)?.length || 0
     if (type === 'resources') return resourceItemCount(resourcesData[moduleId])
     return podcasts[moduleId] ? 1 : 0
   }
-  function activeUploadFor(moduleId, type, rows = uploadHistory) {
-    const row = rows.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active')
-    if (row) return row
-    if (!currentSnapshot(moduleId, type)) return null
+  function activeUploadFor(moduleId, type, rows = uploadHistory, setNo = 1) {
+    const row = rows.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active' && (type !== 'questions' || historySetNo(x) === Number(setNo)))
+    if (row) return { ...row, set_no: historySetNo(row) }
+    if (!currentSnapshot(moduleId, type, setNo)) return null
+    const questionSet = type === 'questions' ? activeQuestionSets(moduleId).find(x => x.set_no === Number(setNo)) : null
     const updatedAt = type === 'questions' ? contentMeta.questions[moduleId] : type === 'resources' ? contentMeta.resources[moduleId] : contentMeta.podcasts[moduleId] || podcasts[moduleId]?.updated_at
     return {
-      id: 'existing-' + moduleId + '-' + type,
+      id: 'existing-' + moduleId + '-' + type + (type === 'questions' ? '-set-' + setNo : ''),
+      set_no: type === 'questions' ? Number(setNo) : undefined,
       module_id: moduleId,
       resource_type: type,
-      file_name: type === 'podcast' ? (podcasts[moduleId]?.title || 'Existing podcast (before tracker)') : 'Existing upload (before tracker)',
-      item_count: currentItemCount(moduleId, type),
-      counts: currentCounts(moduleId, type),
+      file_name: type === 'podcast' ? (podcasts[moduleId]?.title || 'Existing podcast (before tracker)') : type === 'questions' ? (questionSet?.file_name || 'Existing Questions CSV') : 'Existing upload (before tracker)',
+      item_count: currentItemCount(moduleId, type, setNo),
+      counts: currentCounts(moduleId, type, setNo),
       status: 'active',
       action: 'existing',
       storage_path: podcasts[moduleId]?.storage_path || null,
       uploaded_by: '',
       has_snapshot: true,
-      created_at: updatedAt || null,
-      updated_at: updatedAt || null,
+      created_at: questionSet?.created_at || updatedAt || null,
+      updated_at: questionSet?.updated_at || updatedAt || null,
       existing: true
     }
   }
-  async function archiveCurrentUpload(moduleId, type, status, action) {
+  function captureCurrentUpload(moduleId, type, setNo = 1) {
+    const existing = activeUploadFor(moduleId, type, uploadHistory, setNo)
+    return {
+      snapshot: currentSnapshot(moduleId, type, setNo),
+      file_name: existing?.file_name || 'Existing upload (before tracker)',
+      item_count: currentItemCount(moduleId, type, setNo),
+      counts: currentCounts(moduleId, type, setNo),
+      created_at: existing?.created_at || null,
+      storage_path: existing?.storage_path || null
+    }
+  }
+  async function archiveCurrentUpload(moduleId, type, status, action, setNo = 1, captured = null) {
     if (!supabase) return ''
     const now = new Date().toISOString()
-    const active = uploadHistory.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active')
+    const active = uploadHistory.find(x => x.module_id === moduleId && x.resource_type === type && x.status === 'active' && (type !== 'questions' || historySetNo(x) === Number(setNo)))
     if (active) {
       const { error: err } = await supabase.from('upload_history').update({ status, action, updated_at: now, deleted_at: status === 'deleted' ? now : null }).eq('id', active.id)
       return err ? err.message : ''
     }
-    const snapshot = currentSnapshot(moduleId, type)
+    const snapshot = captured ? captured.snapshot : currentSnapshot(moduleId, type, setNo)
     if (!snapshot) return ''
-    const existing = activeUploadFor(moduleId, type)
+    const existing = captured || activeUploadFor(moduleId, type, uploadHistory, setNo)
     const { error: err } = await supabase.from('upload_history').insert({
       module_id: moduleId,
       resource_type: type,
       file_name: existing?.file_name || 'Existing upload (before tracker)',
-      item_count: currentItemCount(moduleId, type),
-      counts: currentCounts(moduleId, type),
+      item_count: captured ? captured.item_count : currentItemCount(moduleId, type, setNo),
+      counts: captured ? captured.counts : currentCounts(moduleId, type, setNo),
       status,
       action,
-      storage_path: type === 'podcast' ? podcasts[moduleId]?.storage_path || null : null,
+      storage_path: type === 'podcast' ? existing?.storage_path || podcasts[moduleId]?.storage_path || null : null,
       uploaded_by: user?.email || '',
       snapshot,
       has_snapshot: true,
@@ -423,13 +487,33 @@ export default function App() {
     if (!target || !supabase) return
     setHistoryBusy(true); setError(''); setMessage('')
     try {
-      const table = target.resource_type === 'questions' ? 'module_questions' : target.resource_type === 'resources' ? 'module_resources' : 'module_podcasts'
-      const deleted = await supabase.from(table).delete().eq('module_id', target.module_id)
-      if (deleted.error) throw deleted.error
-      const historyError = await archiveCurrentUpload(target.module_id, target.resource_type, 'deleted', 'deleted')
+      const setNo = historySetNo(target)
+      const captured = captureCurrentUpload(target.module_id, target.resource_type, setNo)
       if (target.resource_type === 'questions') {
-        setBank(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
-        setContentMeta(prev => { const questions = { ...prev.questions }; delete questions[target.module_id]; return { ...prev, questions } })
+        const snapshot = currentSnapshot(target.module_id, 'questions', setNo) || []
+        const now = new Date().toISOString()
+        const deletedSet = await supabase.from('module_question_sets').upsert({
+          module_id: target.module_id, set_no: setNo, title: 'Grand Test ' + setNo,
+          file_name: target.file_name, questions: snapshot, question_count: snapshot.length,
+          status: 'deleted', updated_at: now, updated_by: user?.email || ''
+        }, { onConflict: 'module_id,set_no' }).select().maybeSingle()
+        if (deletedSet.error) throw new Error(deletedSet.error.message + ' Run supabase-update-v7-multi-grand-tests.sql first.')
+        if (setNo === 1) {
+          const deletedMirror = await supabase.from('module_questions').delete().eq('module_id', target.module_id)
+          if (deletedMirror.error) throw deletedMirror.error
+        }
+        upsertQuestionSetState(deletedSet.data || { module_id: target.module_id, set_no: setNo, title: 'Grand Test ' + setNo, file_name: target.file_name, questions: snapshot, question_count: snapshot.length, status: 'deleted', updated_at: now })
+      } else {
+        const table = target.resource_type === 'resources' ? 'module_resources' : 'module_podcasts'
+        const deleted = await supabase.from(table).delete().eq('module_id', target.module_id)
+        if (deleted.error) throw deleted.error
+      }
+      const historyError = await archiveCurrentUpload(target.module_id, target.resource_type, 'deleted', 'deleted', setNo, captured)
+      if (target.resource_type === 'questions') {
+        if (setNo === 1) {
+          setBank(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
+          setContentMeta(prev => { const questions = { ...prev.questions }; delete questions[target.module_id]; return { ...prev, questions } })
+        }
       } else if (target.resource_type === 'resources') {
         setResourcesData(prev => { const next = { ...prev }; delete next[target.module_id]; return next })
         setContentMeta(prev => { const resources = { ...prev.resources }; delete resources[target.module_id]; return { ...prev, resources } })
@@ -439,8 +523,8 @@ export default function App() {
       }
       await refreshUploadHistory()
       setDeleteTarget(null)
-      setMessage('Deleted Module ' + target.module_id + ' ' + RESOURCE_LABELS[target.resource_type] + ' from learner side. History status: Deleted.' + (historyError ? ' History warning: ' + historyError + ' Run supabase-update-v6-upload-history.sql.' : ' You can restore it from Upload History if needed.'))
-      logActivity('Upload deleted', 'Module ' + target.module_id + ' ' + target.resource_type)
+      setMessage('Deleted Module ' + target.module_id + (target.resource_type === 'questions' ? ' Grand Test ' + historySetNo(target) + ' only. Other Grand Tests remain active.' : ' ' + RESOURCE_LABELS[target.resource_type]) + ' from learner side. History status: Deleted.' + (historyError ? ' History warning: ' + historyError + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' You can restore it from Upload History if needed.'))
+      logActivity('Upload deleted', 'Module ' + target.module_id + ' ' + target.resource_type + (target.resource_type === 'questions' ? ' Grand Test ' + historySetNo(target) : ''))
     } catch (err) {
       setError(err.message || 'Could not delete this upload.')
     }
@@ -448,7 +532,7 @@ export default function App() {
   }
   async function restoreUpload(row) {
     if (!row || row.existing || !supabase) return
-    if (!window.confirm('Restore this version to Module ' + row.module_id + ' ' + RESOURCE_LABELS[row.resource_type] + '?\n\nFile: ' + row.file_name)) return
+    if (!window.confirm('Restore this version to Module ' + row.module_id + (row.resource_type === 'questions' ? ' Grand Test ' + historySetNo(row) + ' only' : ' ' + RESOURCE_LABELS[row.resource_type]) + '?\n\nFile: ' + row.file_name)) return
     setHistoryBusy(true); setError(''); setMessage('')
     try {
       const found = await supabase.from('upload_history').select('snapshot').eq('id', row.id).maybeSingle()
@@ -456,11 +540,19 @@ export default function App() {
       if (!found.data?.snapshot) throw new Error('Snapshot is not available for this old version.')
       const snapshot = found.data.snapshot
       const now = new Date().toISOString()
+      const setNo = historySetNo(row)
+      const captured = captureCurrentUpload(row.module_id, row.resource_type, setNo)
       if (row.resource_type === 'questions') {
-        const saved = await supabase.from('module_questions').upsert({ module_id: row.module_id, questions: snapshot, updated_at: now, updated_by: user.email })
-        if (saved.error) throw saved.error
-        setBank(prev => ({ ...prev, [row.module_id]: snapshot }))
-        setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [row.module_id]: now } }))
+        const setRow = { module_id: row.module_id, set_no: setNo, title: 'Grand Test ' + setNo, file_name: row.file_name, questions: snapshot, question_count: Array.isArray(snapshot) ? snapshot.length : 0, status: 'active', updated_at: now, updated_by: user.email }
+        const saved = await supabase.from('module_question_sets').upsert(setRow, { onConflict: 'module_id,set_no' }).select().maybeSingle()
+        if (saved.error) throw new Error(saved.error.message + ' Run supabase-update-v7-multi-grand-tests.sql first.')
+        if (setNo === 1) {
+          const mirror = await supabase.from('module_questions').upsert({ module_id: row.module_id, questions: snapshot, updated_at: now, updated_by: user.email })
+          if (mirror.error) throw mirror.error
+          setBank(prev => ({ ...prev, [row.module_id]: snapshot }))
+          setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [row.module_id]: now } }))
+        }
+        upsertQuestionSetState(saved.data || setRow)
       } else if (row.resource_type === 'resources') {
         const saved = await supabase.from('module_resources').upsert({ module_id: row.module_id, resources: snapshot, updated_at: now, updated_by: user.email })
         if (saved.error) throw saved.error
@@ -473,11 +565,11 @@ export default function App() {
         setPodcasts(prev => ({ ...prev, [row.module_id]: podRow }))
         setContentMeta(prev => ({ ...prev, podcasts: { ...prev.podcasts, [row.module_id]: now } }))
       }
-      const archiveError = await archiveCurrentUpload(row.module_id, row.resource_type, 'replaced', 'replaced')
+      const archiveError = await archiveCurrentUpload(row.module_id, row.resource_type, 'replaced', 'replaced', historySetNo(row), captured)
       const updated = await supabase.from('upload_history').update({ status: 'active', action: 'restored', updated_at: now, deleted_at: null }).eq('id', row.id)
       if (updated.error) throw updated.error
       await refreshUploadHistory()
-      setMessage('Restored Module ' + row.module_id + ' ' + RESOURCE_LABELS[row.resource_type] + ' successfully.' + (archiveError ? ' History warning: ' + archiveError : ''))
+      setMessage('Restored Module ' + row.module_id + (row.resource_type === 'questions' ? ' Grand Test ' + historySetNo(row) : ' ' + RESOURCE_LABELS[row.resource_type]) + ' successfully.' + (archiveError ? ' History warning: ' + archiveError : ''))
       logActivity('Upload restored', 'Module ' + row.module_id + ' ' + row.resource_type)
     } catch (err) {
       setError(err.message || 'Could not restore this version.')
@@ -522,41 +614,45 @@ export default function App() {
       const next = Array.from(new Set([...resourcesViewed, key])); setResourcesViewed(next); saveProgress(flashViewed, next)
     }
   }
-  function getQuestions(moduleId) {
-    const imported = bank[moduleId]
-    return imported && imported.length >= 20 ? imported : sampleQuestions(MODULES.find(m => m.id === moduleId))
+  function getQuestions(moduleId, setNo = 1) {
+    return questionSetFor(moduleId, setNo).questions
   }
-  function startQuiz(moduleId, type, quizNo) {
-    const all = getQuestions(moduleId)
-    const questions = type === 'grand' ? all.slice(0, 100) : all.slice((quizNo - 1) * 20, quizNo * 20)
-    setQuiz({ moduleId, type, quizNo: quizNo || 0, questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
+  function startQuiz(moduleId, type, quizNo, setNo) {
+    const resolvedSetNo = Number(setNo || (type === 'grand' ? (quizNo || 1) : Math.ceil((quizNo || 1) / 5)))
+    const partNo = type === 'quiz' ? ((quizNo - 1) % 5) + 1 : 0
+    const all = getQuestions(moduleId, resolvedSetNo)
+    const questions = type === 'grand' ? all.slice(0, 100) : all.slice((partNo - 1) * 20, partNo * 20)
+    const storedQuizNo = type === 'grand' ? resolvedSetNo : quizNo
+    setQuiz({ moduleId, type, quizNo: storedQuizNo, setNo: resolvedSetNo, partNo, questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
   }
   function hasPack(moduleId) { return Boolean(unlocks['all-modules-pack'] || unlocks['module-' + moduleId + '-pack']) }
-  function requestQuiz(mod, quizNo) {
+  function requestQuiz(mod, quizNo, setNo) {
+    const resolvedSetNo = Number(setNo || Math.ceil(quizNo / 5))
     const key = mod.id + '-quiz' + quizNo
-    if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo)
-    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, amount: 10, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (20Qs)' })
+    if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo, resolvedSetNo)
+    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: 10, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
   }
-  function requestGrand(mod) {
-    const key = mod.id + '-grand'
-    if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', 0)
-    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: 0, amount: 50, key, title: 'Module ' + mod.id + ' - Grand Test (100Qs)' })
+  function requestGrand(mod, setNo = 1) {
+    const key = grandUnlockKey(mod.id, setNo)
+    if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', setNo, setNo)
+    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: 50, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
   }
   function requestPack(moduleId) {
     if (!member) { setAuthOpen(true); return }
     if (moduleId) {
       if (hasPack(moduleId)) { setMessage('Module ' + moduleId + ' lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: 299, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - Unlimited Quiz Attempts' })
+      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: 299, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     } else {
       if (unlocks['all-modules-pack']) { setMessage('All 8 Modules lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: 1999, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - Unlimited Quiz Attempts' })
+      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: 1999, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     }
   }
   function startWeakPractice(moduleId, topic) {
     const latest = {}; const wrongKeys = new Set()
     weakAttempts.forEach(a => { if (!(a.questionKey in latest)) { latest[a.questionKey] = a.correct; if (!a.correct) wrongKeys.add(a.questionKey) } })
     const moduleIds = moduleId ? [moduleId] : MODULES.map(m => m.id)
-    let pool = moduleIds.flatMap(mid => getQuestions(mid).map((q, i) => ({ ...q, moduleId: mid, topic: questionTopic(q, mid, i), questionKey: questionKey(mid, q) })))
+    let pool = moduleIds.flatMap(mid => allModuleQuestions(mid))
+    pool = Array.from(new Map(pool.map(q => [q.moduleId + '|' + q.questionKey, q])).values())
     pool = pool.filter(q => wrongKeys.has(q.questionKey) || (topic && q.topic === topic))
     if (topic) pool = pool.filter(q => q.topic === topic)
     pool.sort((a, b) => (wrongKeys.has(b.questionKey) ? 1 : 0) - (wrongKeys.has(a.questionKey) ? 1 : 0) || Math.random() - 0.5)
@@ -571,14 +667,14 @@ export default function App() {
     try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
     logActivity('Unlocked', payment.title)
     const p = payment; setPayment(null)
-    if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo)
+    if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo, p.setNo)
     else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
   }
   function submitQuiz() {
     if (!quiz || !user) return
     const score = quiz.questions.reduce((s, q, i) => s + (quiz.answers[i] === q.answer ? 1 : 0), 0)
     setQuiz({ ...quiz, submitted: true, score })
-    const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, score, total: quiz.questions.length, date: new Date().toISOString() }
+    const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, setNo: quiz.setNo || (quiz.type === 'grand' ? quiz.quizNo || 1 : Math.ceil((quiz.quizNo || 1) / 5)), score, total: quiz.questions.length, date: new Date().toISOString() }
     const next = [attempt, ...attempts]; setAttempts(next)
     const rows = quiz.questions.map((q, i) => {
       const mid = q.moduleId || quiz.moduleId || selectedModule.id
@@ -588,7 +684,7 @@ export default function App() {
     cacheUser({ attempts: next, weakAttempts: nextWeak })
     try { supabase.from('attempts').insert({ user_id: user.id, module_id: quiz.moduleId, type: quiz.type, quiz_no: quiz.quizNo, score, total: quiz.questions.length }).then(() => {}, () => {}) } catch {}
     try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
-    logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + quiz.type + ' ' + quiz.quizNo + ' score ' + score + '/' + quiz.questions.length)
+    logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length)
     window.scrollTo(0, 0)
   }
   useEffect(() => {
@@ -645,7 +741,7 @@ export default function App() {
       setPodcasts(prev => ({ ...prev, [adminModule]: saved.data || row }))
       setContentMeta(prev => ({ ...prev, podcasts: { ...prev.podcasts, [adminModule]: row.updated_at } }))
       setPodcastFile(null); setPodcastMismatchConfirm(false)
-      setMessage('Module ' + adminModule + ' podcast published successfully. Learners can now listen from the Podcast tab.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v6-upload-history.sql.' : ' Upload History updated.'))
+      setMessage('Module ' + adminModule + ' podcast published successfully. Learners can now listen from the Podcast tab.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
       logActivity('Podcast published', 'Module ' + adminModule)
     } catch (err) {
       setError((err.message || 'Podcast upload failed.') + ' If this is the first podcast upload, run supabase-update-v5-podcast.sql in Supabase SQL Editor.')
@@ -679,22 +775,41 @@ export default function App() {
   function changePodcastRate(rate) { setPodcastRate(rate); if (audioRef.current) audioRef.current.playbackRate = rate }
   function restartPodcast() { if (audioRef.current) { audioRef.current.currentTime = 0; setPodcastPos(0); save(podcastPositionKey(selectedModule.id), 0); audioRef.current.play() } }
 
-  async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false) {
+  async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false, replaceSetNo = null) {
     setError(''); setMessage('')
     const rows = parseCSV(await file.text())
     const start = rows[0] && /question/i.test(rows[0][0]) ? 1 : 0
-    const errors = []; const questions = []
+    const errors = []; const questions = []; const seen = new Map()
     rows.slice(start).forEach((r, idx) => {
       const rowNo = idx + start + 1
       let ans = txt(r[5]).toUpperCase(); let answer = ['A', 'B', 'C', 'D'].indexOf(ans)
       if (answer < 0) answer = parseInt(ans, 10) - 1
       const q = { q: txt(r[0]), options: [txt(r[1]), txt(r[2]), txt(r[3]), txt(r[4])], answer, explanation: txt(r[6]), topic: txt(r[7]) }
       if (!q.q || q.options.some(o => !o) || answer < 0 || answer > 3) errors.push('Row ' + rowNo + ': question, 4 options and answer A-D are required')
-      else questions.push(q)
+      else {
+        const key = questionKey(moduleId, q)
+        if (seen.has(key)) errors.push('Row ' + rowNo + ': duplicate question already in row ' + seen.get(key))
+        else { seen.set(key, rowNo); questions.push(q) }
+      }
     })
-    if (questions.length < 20) errors.push('Minimum 20 valid questions required. Found ' + questions.length)
+    if (questions.length !== 100) errors.push('Exactly 100 valid questions required for one Grand Test. Found ' + questions.length + '. Each CSV must be one complete 100Qs set covering all module topics.')
+    const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
+    const newKeys = new Set(questions.map(q => questionKey(moduleId, q)))
+    const overlaps = activeQuestionSets(moduleId).map(set => ({
+      setNo: set.set_no,
+      common: set.questions.filter(q => newKeys.has(questionKey(moduleId, q))).length
+    })).sort((a, b) => b.common - a.common)
+    const overlap = overlaps[0] || { setNo: 0, common: 0 }
+    if (overlap.common >= 90 && overlap.setNo !== setNo) errors.push('Ee CSV lo ' + overlap.common + ' questions already Grand Test ' + overlap.setNo + ' lo unnayi. Duplicate Grand Test create avvadu; kottha 100Qs set upload cheyyi.')
+    const topicsCovered = new Set(questions.map((q, i) => q.topic || questionTopic(q, moduleId, i))).size
+    const range = practiceRange(setNo)
     setPendingMismatchConfirm(false)
-    setPending({ type: 'questions', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name), data: questions, counts: { Questions: questions.length }, errors: errors.slice(0, 20) })
+    setPending({
+      type: 'questions', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name),
+      data: questions, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap,
+      counts: { Questions: questions.length, GrandTest: setNo, SetNo: setNo, PracticeQuizzes: range[0] + '-' + range[1], TopicsCovered: topicsCovered },
+      errors: errors.slice(0, 20)
+    })
     if (openPreview) setAdminTab('Upload Content')
   }
   async function parseResourcesFile(file, moduleId = adminModule, openPreview = false) {
@@ -730,23 +845,48 @@ export default function App() {
     setError(''); setMessage('')
     const now = new Date().toISOString()
     const type = pending.type
+    let publishedSetNo = pending.setNo || 1
+    let publishCounts = pending.counts
+    const captured = captureCurrentUpload(pending.moduleId, type, pending.replaceSetNo || pending.setNo || 1)
     if (type === 'questions') {
-      const { error: err } = await supabase.from('module_questions').upsert({ module_id: pending.moduleId, questions: pending.data, updated_at: now, updated_by: user.email })
-      if (err) { setError('Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
-      setBank(prev => ({ ...prev, [pending.moduleId]: pending.data }))
-      setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [pending.moduleId]: now } }))
+      publishedSetNo = pending.replaceSetNo ? Number(pending.replaceSetNo) : nextQuestionSetNo(pending.moduleId)
+      const range = practiceRange(publishedSetNo)
+      publishCounts = { ...pending.counts, GrandTest: publishedSetNo, SetNo: publishedSetNo, PracticeQuizzes: range[0] + '-' + range[1] }
+      const setRow = {
+        module_id: pending.moduleId, set_no: publishedSetNo, title: 'Grand Test ' + publishedSetNo,
+        file_name: pending.fileName, questions: pending.data, question_count: pending.data.length,
+        status: 'active', updated_at: now, updated_by: user.email
+      }
+      const saved = await supabase.from('module_question_sets').upsert(setRow, { onConflict: 'module_id,set_no' }).select().maybeSingle()
+      if (saved.error) { setError('Supabase publish failed: ' + saved.error.message + ' Please run supabase-update-v7-multi-grand-tests.sql and check admin email.'); return }
+      if (publishedSetNo === 1) {
+        const mirror = await supabase.from('module_questions').upsert({ module_id: pending.moduleId, questions: pending.data, updated_at: now, updated_by: user.email })
+        if (mirror.error) { setError('Grand Test 1 saved, but legacy mirror failed: ' + mirror.error.message); return }
+        setBank(prev => ({ ...prev, [pending.moduleId]: pending.data }))
+        setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [pending.moduleId]: now } }))
+      }
+      upsertQuestionSetState(saved.data || setRow)
+      setQuestionSetsError('')
     } else {
       const { error: err } = await supabase.from('module_resources').upsert({ module_id: pending.moduleId, resources: pending.data, updated_at: now, updated_by: user.email })
       if (err) { setError('Supabase publish failed: ' + err.message + ' Please run supabase-schema.sql and check admin email.'); return }
       setResourcesData(prev => ({ ...prev, [pending.moduleId]: pending.data }))
       setContentMeta(prev => ({ ...prev, resources: { ...prev.resources, [pending.moduleId]: now } }))
     }
-    const archiveError = await archiveCurrentUpload(pending.moduleId, type, 'replaced', 'replaced')
+    const archiveError = type === 'questions' && !pending.replaceSetNo
+      ? ''
+      : await archiveCurrentUpload(pending.moduleId, type, 'replaced', 'replaced', publishedSetNo, captured)
     const itemCount = type === 'questions' ? pending.data.length : Object.values(pending.counts).reduce((sum, n) => sum + n, 0)
-    const recordError = await recordNewUpload(pending.moduleId, type, pending.fileName, itemCount, pending.counts, pending.data)
+    const recordError = await recordNewUpload(pending.moduleId, type, pending.fileName, itemCount, publishCounts, pending.data)
     await refreshUploadHistory()
     const historyWarning = archiveError || recordError
-    setMessage('Module ' + pending.moduleId + ' ' + RESOURCE_LABELS[type] + ' published successfully.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v6-upload-history.sql.' : ' Upload History updated.'))
+    if (type === 'questions') {
+      const range = practiceRange(publishedSetNo)
+      setMessage('Module ' + pending.moduleId + ' Grand Test ' + publishedSetNo + ' published successfully. Practice Quiz ' + range[0] + ' to ' + range[1] + ' created. Previous Grand Tests remain active, replace avvaledu.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
+      logActivity('Grand Test published', 'Module ' + pending.moduleId + ' Grand Test ' + publishedSetNo)
+    } else {
+      setMessage('Module ' + pending.moduleId + ' ' + RESOURCE_LABELS[type] + ' published successfully.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
+    }
     setPending(null); setPendingMismatchConfirm(false); setError('')
   }
 
@@ -770,8 +910,10 @@ export default function App() {
   const masteredTopics = weakTopicStats.filter(x => x.mastered)
   const topicMastery = weakTopicStats.length ? Math.round(masteredTopics.length / weakTopicStats.length * 100) : 0
   const selectedWeakTopics = weakTopics.filter(x => x.moduleId === selectedModule.id)
-  const grandAttemptCount = attempts.filter(a => a.type === 'grand').length
+  const grandAttemptCount = new Set(attempts.filter(a => a.type === 'grand').map(a => a.moduleId + '-' + (a.setNo || a.quizNo || 1))).size
   const selectedPodcast = podcasts[selectedModule.id]
+  const selectedQuestionSets = activeQuestionSets(selectedModule.id, true)
+  const selectedRealQuestionSets = activeQuestionSets(selectedModule.id)
   const canFullPodcast = selectedModule.id === 1 || hasPack(selectedModule.id)
   const podcastPreviewLimit = canFullPodcast ? (podcastDur || selectedPodcast?.duration_seconds || 0) : Math.min(600, podcastDur || selectedPodcast?.duration_seconds || 600)
   const modResources = resourcesData[selectedModule.id] || {}
@@ -869,8 +1011,8 @@ export default function App() {
       <p className="muted">One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
       <div className="pricing-grid">
         <div className="price-card color-2"><span>🌱 FREE START</span><h3>₹0</h3><ul><li>Practice Quiz 1 free in every module</li><li>MindMaps, FlashCards and CheatSheets</li><li>Summaries and PPT slideshows</li><li>Weak-topic identification</li><li>Podcast free preview</li></ul><button className="btn indigo" onClick={() => member ? setView('dashboard') : setAuthOpen(true)}>{member ? 'Continue Learning' : 'Start Free with Google'}</button></div>
-        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All 5 Practice Quizzes unlocked</li><li>100Qs Grand Test unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
-        <div className="price-card best color-7"><span>👑 BEST VALUE</span><h3>₹1,999/-</h3><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
+        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
+        <div className="price-card best color-7"><span>👑 BEST VALUE</span><h3>₹1,999/-</h3><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
       </div>
     </section>
   )
@@ -900,7 +1042,7 @@ export default function App() {
   const paymentModal = payment && (
     <div className="modal-bg"><div className="modal">
       <button className="close" onClick={() => setPayment(null)}>x</button>
-      <h2>{payment.type.includes('pack') ? '👑 Lifetime Pack' : 'Unlock ' + (payment.type === 'grand' ? 'Grand Test' : 'Practice Quiz')}</h2>
+      <h2>{payment.type.includes('pack') ? '👑 Lifetime Pack' : 'Unlock ' + (payment.type === 'grand' ? 'Grand Test ' + (payment.setNo || payment.quizNo || 1) : 'Practice Quiz ' + payment.quizNo)}</h2>
       <p className="muted">{payment.title}</p>
       <p style={{ fontSize: 34, fontWeight: 900, margin: '14px 0' }}>Rs.{payment.amount}/-</p>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
@@ -936,7 +1078,7 @@ export default function App() {
       const paid = new Set(un.map(u => u.user_id)).size
       const revenue = adminUnlocks.filter(u => u.unlock_key === 'module-' + mod.id + '-pack' || u.unlock_key.startsWith(mod.id + '-')).reduce((sum, u) => sum + unlockAmount(u.unlock_key), 0)
       const score = at.reduce((sum, a) => sum + Number(a.score || 0), 0); const total = at.reduce((sum, a) => sum + Number(a.total || 0), 0)
-      return { mod, users: new Set(at.map(a => a.user_id)).size, paid, quizUnlocks: un.filter(u => /-quiz\d+$/.test(u.unlock_key)).length, grandUnlocks: un.filter(u => u.unlock_key === mod.id + '-grand').length, packs: un.filter(u => u.unlock_key === 'module-' + mod.id + '-pack').length, revenue, attempts: at.length, avg: total ? Math.round(score / total * 100) : 0 }
+      return { mod, users: new Set(at.map(a => a.user_id)).size, paid, quizUnlocks: un.filter(u => /-quiz\d+$/.test(u.unlock_key)).length, grandSets: activeQuestionSets(mod.id).length, grandUnlocks: un.filter(u => new RegExp('^' + mod.id + '-grand\\d*$').test(u.unlock_key)).length, packs: un.filter(u => u.unlock_key === 'module-' + mod.id + '-pack').length, revenue, attempts: at.length, avg: total ? Math.round(score / total * 100) : 0 }
     })
     const profileEmail = id => adminProfiles.find(m => m.id === id)?.email || id || '-'
     const adminStatsSection = (<>
@@ -949,8 +1091,8 @@ export default function App() {
         <div className="card stat-card stat-3"><span>🔓</span><h3>Total Unlocks</h3><p>{adminUnlocks.length}</p><small>Quizzes, Grand Tests and packs</small></div>
       </div>
       <h2 className="section-title">Module-wise Statistics</h2>
-      <div className="card"><div className="table-scroll"><table><thead><tr><th>Module</th><th>Active Users</th><th>Paid Users</th><th>Quiz Unlocks</th><th>Grand Unlocks</th><th>Module Packs</th><th>Attempts</th><th>Avg Score</th><th>Revenue</th></tr></thead>
-      <tbody>{moduleStats.map(x => <tr key={x.mod.id}><td><strong>Module {x.mod.id}</strong><br /><small>{x.mod.name}</small></td><td>{x.users}</td><td>{x.paid}</td><td>{x.quizUnlocks}</td><td>{x.grandUnlocks}</td><td>{x.packs}</td><td>{x.attempts}</td><td>{x.avg}%</td><td><strong>{money(x.revenue)}</strong></td></tr>)}</tbody></table></div>
+      <div className="card"><div className="table-scroll"><table><thead><tr><th>Module</th><th>Active Users</th><th>Paid Users</th><th>Grand Sets</th><th>Quiz Unlocks</th><th>Grand Unlocks</th><th>Module Packs</th><th>Attempts</th><th>Avg Score</th><th>Revenue</th></tr></thead>
+      <tbody>{moduleStats.map(x => <tr key={x.mod.id}><td><strong>Module {x.mod.id}</strong><br /><small>{x.mod.name}</small></td><td>{x.users}</td><td>{x.paid}</td><td>{x.grandSets} / 5+</td><td>{x.quizUnlocks}</td><td>{x.grandUnlocks}</td><td>{x.packs}</td><td>{x.attempts}</td><td>{x.avg}%</td><td><strong>{money(x.revenue)}</strong></td></tr>)}</tbody></table></div>
       <p className="muted">All-8 Modules Pack revenue is counted in Total Sales Value and not divided module-wise.</p></div>
       <h2 className="section-title">Recent Payments / Unlocks</h2>
       <div className="card">{(adminPayments.length ? adminPayments.slice(0, 20).map((x, i) => <p key={i}><strong>{money(x.amount)}</strong> - {x.title || planLabel(x.plan_key)} - {x.email || profileEmail(x.user_id)} <span className="muted">{x.created_at ? new Date(x.created_at).toLocaleString() : ''}</span></p>)
@@ -959,13 +1101,13 @@ export default function App() {
       </div>
     </>)
 
-    const allActiveUploads = MODULES.flatMap(mod => ['questions', 'resources', 'podcast'].map(type => activeUploadFor(mod.id, type)).filter(Boolean))
+    const allActiveUploads = MODULES.flatMap(mod => [...activeQuestionSets(mod.id).map(set => activeUploadFor(mod.id, 'questions', uploadHistory, set.set_no)), activeUploadFor(mod.id, 'resources'), activeUploadFor(mod.id, 'podcast')].filter(Boolean))
     const allVersionRows = [...uploadHistory, ...allActiveUploads.filter(x => x.existing)].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
     const matchesHistoryFilters = row => {
       const search = historySearch.trim().toLowerCase()
       return (historyModule === 'all' || row.module_id === Number(historyModule)) &&
         (historyType === 'all' || row.resource_type === historyType) &&
-        (!search || String(row.file_name || '').toLowerCase().includes(search) || String(row.uploaded_by || '').toLowerCase().includes(search))
+        (!search || String(row.file_name || '').toLowerCase().includes(search) || String(row.uploaded_by || '').toLowerCase().includes(search) || (row.resource_type === 'questions' && ('grand test ' + historySetNo(row)).includes(search)))
     }
     const filteredActiveUploads = allActiveUploads.filter(row => matchesHistoryFilters(row) && (historyStatus === 'all' || historyStatus === 'active'))
     const filteredHistoryRows = allVersionRows.filter(row => matchesHistoryFilters(row) && (historyStatus === 'all' || row.status === historyStatus))
@@ -982,33 +1124,33 @@ export default function App() {
         return <button className="btn small-btn" onClick={() => { setAdminModule(row.module_id); setPending(null); setAdminTab('Upload Content'); setMessage('Module ' + row.module_id + ' selected. Choose the correct podcast file in Podcast Audio card and publish.') }}>Replace / Update</button>
       }
       const accept = row.resource_type === 'questions' ? '.csv' : '.xlsx,.xls'
-      return <label className="btn small-btn file-btn">Replace / Update<input type="file" accept={accept} onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; setAdminModule(row.module_id); if (row.resource_type === 'questions') parseQuestionsFile(file, row.module_id, true); else parseResourcesFile(file, row.module_id, true) }} /></label>
+      return <label className="btn small-btn file-btn">{row.resource_type === 'questions' ? 'Replace This Set' : 'Replace / Update'}<input type="file" accept={accept} onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; setAdminModule(row.module_id); if (row.resource_type === 'questions') parseQuestionsFile(file, row.module_id, true, historySetNo(row)); else parseResourcesFile(file, row.module_id, true) }} /></label>
     }
     const uploadHistorySection = (<>
       <div className="history-hero">
-        <div><span className="banner-tag">V6 ADMIN CONTROL</span><h2>🗂️ Upload History & Tracker</h2><p>Module-wise active files, replaced versions and deleted uploads. Wrong file upload ayithe ikkada nunchi delete cheyyi, correct file tho replace cheyyi.</p></div>
+        <div><span className="banner-tag">V7 MULTI GRAND TESTS</span><h2>🗂️ Upload History & Tracker</h2><p>Each 100Qs CSV is one separate Grand Test. Grand Test 1, 2, 3, 4, 5+ anni active ga untayi. Okka set delete/replace chesina migatha sets safe.</p></div>
         <button className="btn indigo" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); await loadContent(); await refreshUploadHistory(); setHistoryBusy(false); setMessage('Upload History refreshed.') }}>{historyBusy ? 'Refreshing...' : '↻ Refresh Tracker'}</button>
       </div>
-      {uploadHistoryError && <div className="error">{uploadHistoryError} Existing active uploads still kanipisthayi, delete kuda work avuthundi. History save avvalante SQL run cheyyali.</div>}
+      {uploadHistoryError && <div className="error">{uploadHistoryError}</div>}{questionSetsError && <div className="error">{questionSetsError}</div>}
       <div className="grid history-stats">
         <div className="card stat-card stat-1"><span>🗂️</span><h3>Total Versions</h3><p>{allVersionRows.length}</p><small>All recorded uploads</small></div>
         <div className="card stat-card stat-3"><span>✅</span><h3>Active Uploads</h3><p>{allActiveUploads.length}</p><small>Learners ki ippudu kanipinchevi</small></div>
         <div className="card stat-card stat-4"><span>🔁</span><h3>Replaced</h3><p>{replacedCount}</p><small>Old versions, restore cheyyochu</small></div>
         <div className="card stat-card stat-2"><span>🗑️</span><h3>Deleted</h3><p>{deletedCount}</p><small>Learner side nunchi removed</small></div>
       </div>
-      <p className="muted"><strong>Last upload:</strong> {lastUpload ? 'Module ' + lastUpload.module_id + ' • ' + RESOURCE_LABELS[lastUpload.resource_type] + ' • ' + lastUpload.file_name + ' • ' + formatDateTime(lastUpload.created_at) : 'No uploads yet'}</p>
+      <p className="muted"><strong>Last upload:</strong> {lastUpload ? 'Module ' + lastUpload.module_id + ' • ' + (lastUpload.resource_type === 'questions' ? 'Grand Test ' + historySetNo(lastUpload) : RESOURCE_LABELS[lastUpload.resource_type]) + ' • ' + lastUpload.file_name + ' • ' + formatDateTime(lastUpload.created_at) : 'No uploads yet'}</p>
       <div className="card history-filters">
         <div><label>Module</label><select value={historyModule} onChange={e => setHistoryModule(e.target.value)}><option value="all">All Modules</option>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id}</option>)}</select></div>
-        <div><label>Resource Type</label><select value={historyType} onChange={e => setHistoryType(e.target.value)}><option value="all">All Resources</option><option value="questions">Quiz Questions CSV</option><option value="resources">Resources Excel</option><option value="podcast">Podcast Audio</option></select></div>
+        <div><label>Resource Type</label><select value={historyType} onChange={e => setHistoryType(e.target.value)}><option value="all">All Resources</option><option value="questions">Grand Test CSV Sets</option><option value="resources">Resources Excel</option><option value="podcast">Podcast Audio</option></select></div>
         <div><label>Status</label><select value={historyStatus} onChange={e => setHistoryStatus(e.target.value)}><option value="all">All Status</option><option value="active">Active</option><option value="replaced">Replaced</option><option value="deleted">Deleted</option></select></div>
-        <div><label>Search File / Admin</label><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="M2_Questions.csv" /></div>
+        <div><label>Search File / Admin</label><input value={historySearch} onChange={e => setHistorySearch(e.target.value)} placeholder="M2_Set2_Questions.csv or Grand Test 2" /></div>
       </div>
 
       <h2 className="section-title">✅ Current Active Uploads ({filteredActiveUploads.length})</h2>
       <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Module</th><th>Resource</th><th>File Name</th><th>Items / Counts</th><th>Uploaded</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>{filteredActiveUploads.map(row => <tr key={row.id}>
         <td><strong>Module {row.module_id}</strong><br /><small>{MODULES[row.module_id - 1]?.name}</small></td>
-        <td><strong>{RESOURCE_LABELS[row.resource_type]}</strong>{row.existing && <><br /><small>Before V6 tracker</small></>}</td>
+        <td><strong>{row.resource_type === 'questions' ? '🏆 Grand Test ' + historySetNo(row) : RESOURCE_LABELS[row.resource_type]}</strong>{row.resource_type === 'questions' && <><br /><small>Practice Quiz {practiceRange(historySetNo(row))[0]}-{practiceRange(historySetNo(row))[1]}</small></>}{row.existing && <><br /><small>Existing upload</small></>}</td>
         <td className="file-name">{row.file_name}</td>
         <td>{countsText(row)}</td>
         <td>{formatDateTime(row.created_at)}{row.uploaded_by && <><br /><small>{row.uploaded_by}</small></>}</td>
@@ -1021,7 +1163,7 @@ export default function App() {
       <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Module</th><th>Resource</th><th>File Name</th><th>Items / Counts</th><th>Uploaded</th><th>Last Action</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>{filteredHistoryRows.map(row => <tr key={row.id}>
         <td><strong>Module {row.module_id}</strong></td>
-        <td>{RESOURCE_LABELS[row.resource_type]}</td>
+        <td><strong>{row.resource_type === 'questions' ? '🏆 Grand Test ' + historySetNo(row) : RESOURCE_LABELS[row.resource_type]}</strong></td>
         <td className="file-name">{row.file_name}</td>
         <td>{countsText(row)}</td>
         <td>{formatDateTime(row.created_at)}{row.uploaded_by && <><br /><small>{row.uploaded_by}</small></>}</td>
@@ -1030,8 +1172,12 @@ export default function App() {
         <td>{row.status !== 'active' && !row.existing && row.has_snapshot ? <button className="btn indigo small-btn" disabled={historyBusy} onClick={() => restoreUpload(row)}>Restore</button> : <span className="muted">-</span>}</td>
       </tr>)}</tbody></table></div>
       {!filteredHistoryRows.length && <p className="muted">Ee filter ki history rows levu.</p>}
-      <p className="muted">Delete cheste learner side content remove avuthundi. Snapshot history lo untundi kabatti tappu ga delete ayithe Restore cheyyochu. Podcast audio storage file kuda restore kosam hidden ga untundi, learner ki kanipinchadu.</p></div>
+      <p className="muted">Grand Test set delete cheste aa set matrame learner side nunchi pothundi, migatha Grand Tests active ga untayi. Snapshot history lo untundi kabatti tappu ga delete ayithe Restore cheyyochu.</p></div>
     </>)
+    const adminQuestionSets = activeQuestionSets(adminModule)
+    const adminNextSetNo = nextQuestionSetNo(adminModule)
+    const adminNextRange = practiceRange(adminNextSetNo)
+    const totalGrandSets = MODULES.reduce((sum, mod) => sum + activeQuestionSets(mod.id).length, 0)
 
     return (<div>{musicButton}
       <header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>ADMIN PANEL</span></button>
@@ -1066,9 +1212,10 @@ export default function App() {
             </div>
             <div className="grid" style={{ marginTop: 16 }}>
               <div className="card">
-                <h3>1. Quiz Questions CSV</h3>
-                <p className="muted">File name example: M{adminModule}_Questions.csv<br />Current: {(bank[adminModule] || []).length} questions{contentMeta.questions[adminModule] ? ' - Updated ' + new Date(contentMeta.questions[adminModule]).toLocaleString() : ''}</p>
-                <p className="muted">Columns: question, optionA, optionB, optionC, optionD, answer, explanation</p>
+                <h3>1. Add Grand Test CSV Set (100Qs)</h3>
+                <p className="muted">File name example: M{adminModule}_Set{adminNextSetNo}_Questions.csv<br /><strong>Current: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions</strong><br />Next upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}. Patha Grand Tests replace avvavu.</p>
+                <p className="muted">Exactly 100Qs, module topics anni cover ayyela. Columns: question, optionA, optionB, optionC, optionD, answer, explanation, topic (optional)</p>
+                {questionSetsError && <div className="error">{questionSetsError}</div>}
                 <input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file) }} />
               </div>
               <div className="card">
@@ -1096,16 +1243,33 @@ export default function App() {
                 </div>
               </div>
             </div>
+            <div className="card" style={{ marginTop: 16 }}>
+              <div className="row spread"><h3>🏆 Module {adminModule} Grand Test Sets ({adminQuestionSets.length} / 5+)</h3><span className="count-badge">All modules total: {totalGrandSets} Grand Tests</span></div>
+              <p className="muted">Prathi set separate. Replace/Delete aa set ki matrame. Kottha CSV upload cheste next Grand Test create avuthundi.</p>
+              {adminQuestionSets.length ? <div className="grid">{adminQuestionSets.map(set => {
+                const target = activeUploadFor(adminModule, 'questions', uploadHistory, set.set_no)
+                const range = practiceRange(set.set_no)
+                return <div className={'card quiz-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}>
+                  <span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3>
+                  <p className="muted">Practice Quiz {range[0]}-{range[1]}<br />{set.file_name || 'Questions CSV'}<br />{set.questions.length} questions{set.updated_at ? ' • ' + formatDateTime(set.updated_at) : ''}</p>
+                  <div className="history-actions">
+                    <label className="btn small-btn file-btn">Replace This Set<input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file, adminModule, true, set.set_no) }} /></label>
+                    <button className="btn danger-btn small-btn" disabled={historyBusy || !target} onClick={() => setDeleteTarget(target)}>Delete This Set</button>
+                  </div>
+                </div>
+              })}</div> : <p className="muted">Inka Grand Test sets levu. First 100Qs CSV upload cheste Grand Test 1 create avuthundi.</p>}
+              {adminQuestionSets.length < 5 && <div className="success" style={{ marginTop: 14 }}>Target: Module {adminModule} ki inka {5 - adminQuestionSets.length} kottha 100Qs CSV set{5 - adminQuestionSets.length === 1 ? '' : 's'} upload cheste 5 Grand Tests complete avuthayi. Tarvatha kuda 6, 7, 8... add cheyyochu.</div>}
+            </div>
             {pending && <div className="card" style={{ marginTop: 16 }}>
-              <div className="publish-module-banner">Publishing to <strong>MODULE {pending.moduleId}</strong><span>{MODULES[pending.moduleId - 1]?.name}</span></div>
-              <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? 'Questions CSV' : 'Resources Excel'}</h3>
+              <div className="publish-module-banner">Publishing to <strong>MODULE {pending.moduleId}</strong><span>{MODULES[pending.moduleId - 1]?.name}{pending.type === 'questions' ? (pending.replaceSetNo ? ' • Replace Grand Test ' + pending.replaceSetNo + ' only' : ' • New Grand Test ' + pending.setNo) : ''}</span></div>
+              <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? (pending.replaceSetNo ? 'Replace Grand Test ' + pending.replaceSetNo : 'New Grand Test ' + pending.setNo) : 'Resources Excel'}</h3>
               <p className="muted">File: {pending.fileName}</p>
               {pending.detectedModule && pending.detectedModule !== pending.moduleId && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> File name Module {pending.detectedModule} la undi, kani selected Module {pending.moduleId}.<label className="check-label"><input type="checkbox" checked={pendingMismatchConfirm} onChange={e => setPendingMismatchConfirm(e.target.checked)} /> Avunu, ee file Module {pending.moduleId} ke correct. Publish cheyyi.</label></div>}
               {Object.entries(pending.counts).map(([k, v]) => <p key={k}><strong>{k}:</strong> {v}</p>)}
               {pending.errors.length > 0 ? <div className="error">{pending.errors.map((e, i) => <div key={i}>{e}</div>)}</div>
-                : <div className="success">No errors. Ready to publish. Only Module {pending.moduleId} will update.</div>}
+                : <div className="success">No errors. Ready to publish. {pending.type === 'questions' ? (pending.replaceSetNo ? 'Only Grand Test ' + pending.replaceSetNo + ' will replace. Other Grand Tests remain active.' : 'Grand Test ' + pending.setNo + ' will be added. Previous Grand Tests remain active, replace avvavu.') : 'Only Module ' + pending.moduleId + ' resources will update.'}</div>}
               <div className="row" style={{ marginTop: 16 }}>
-                <button className="btn primary" disabled={pending.errors.length > 0 || (pending.detectedModule && pending.detectedModule !== pending.moduleId && !pendingMismatchConfirm)} onClick={publishPending}>Publish Module {pending.moduleId}</button>
+                <button className="btn primary" disabled={pending.errors.length > 0 || (pending.detectedModule && pending.detectedModule !== pending.moduleId && !pendingMismatchConfirm)} onClick={publishPending}>{pending.type === 'questions' ? (pending.replaceSetNo ? 'Replace Grand Test ' + pending.replaceSetNo : 'Publish as Grand Test ' + pending.setNo) : 'Publish Module ' + pending.moduleId}</button>
                 <button className="btn" onClick={() => { setPending(null); setPendingMismatchConfirm(false) }}>Cancel</button>
               </div>
             </div>}
@@ -1134,11 +1298,11 @@ export default function App() {
             <h2>🗑️ Delete Upload?</h2>
             <div className="delete-summary">
               <p><strong>Module:</strong> Module {deleteTarget.module_id} - {MODULES[deleteTarget.module_id - 1]?.name}</p>
-              <p><strong>Resource:</strong> {RESOURCE_LABELS[deleteTarget.resource_type]}</p>
+              <p><strong>Resource:</strong> {deleteTarget.resource_type === 'questions' ? 'Grand Test ' + historySetNo(deleteTarget) + ' (Practice Quiz ' + practiceRange(historySetNo(deleteTarget))[0] + '-' + practiceRange(historySetNo(deleteTarget))[1] + ')' : RESOURCE_LABELS[deleteTarget.resource_type]}</p>
               <p><strong>File:</strong> {deleteTarget.file_name}</p>
               <p><strong>Items:</strong> {countsText(deleteTarget)}</p>
             </div>
-            <div className="warning-box">Ee content learner side nunchi immediate ga remove avuthundi. History lo <strong>Deleted</strong> ani save avuthundi. Tappu ga delete ayithe Upload History nunchi Restore cheyyochu.</div>
+            <div className="warning-box">{deleteTarget.resource_type === 'questions' ? 'Grand Test ' + historySetNo(deleteTarget) + ' matrame learner side nunchi remove avuthundi. Migatha Grand Tests active ga untayi.' : 'Ee content learner side nunchi immediate ga remove avuthundi.'} History lo <strong>Deleted</strong> ani save avuthundi. Tappu ga delete ayithe Upload History nunchi Restore cheyyochu.</div>
             <div className="row" style={{ marginTop: 18 }}>
               <button className="btn danger-btn" disabled={historyBusy} onClick={() => deleteActiveUpload(deleteTarget)}>{historyBusy ? 'Deleting...' : 'Yes, Delete from Learner Side'}</button>
               <button className="btn" disabled={historyBusy} onClick={() => setDeleteTarget(null)}>Cancel</button>
@@ -1204,20 +1368,20 @@ export default function App() {
           <div className="card stat-card stat-2"><span>📝</span><h3>Quiz Attempts</h3><p>{attempts.length}</p><small>Practice Quizzes + Grand Tests</small></div>
           <div className="card stat-card stat-3"><span>🃏</span><h3>FlashCards Viewed</h3><p>{Object.values(flashViewed).reduce((s, v) => s + v, 0)}</p><small>Quick revision power</small></div>
           <div className="card stat-card stat-4"><span>📚</span><h3>Resources Viewed</h3><p>{resourcesViewed.length}</p><small>MindMaps, PPTs and more</small></div>
-          <div className="card stat-card stat-3"><span>🏆</span><h3>Grand Tests</h3><p>{grandAttemptCount} / 5+</p><small>Practice 5+ for pass confidence</small></div>
+          <div className="card stat-card stat-3"><span>🏆</span><h3>Grand Tests</h3><p>{grandAttemptCount} / 5+</p><small>Different Grand Tests attempted • Practice 5+ per module</small></div>
           <div className="card stat-card stat-1"><span>🎯</span><h3>Topic Mastery</h3><p>{topicMastery}%</p><small>{masteredTopics.length} mastered • {weakTopics.length} weak topics</small></div>
         </div>
         <h2 className="section-title">My Modules</h2>
         <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="progress"><div style={{ width: moduleProgress(member, mod.id) + '%' }} /></div><p className="muted">{moduleProgress(member, mod.id)}% completed</p><button className="btn indigo" onClick={() => openModule(mod)}>Continue Learning →</button></div>)}</div>
         <h2 className="section-title">Recent Attempts</h2>
-        <div className="card">{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test' : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
+        <div className="card">{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test ' + (a.setNo || a.quizNo || 1) : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
       </>)}
 
       {member && view === 'module' && (<>
         <button className="btn" onClick={() => setView('dashboard')}>← Back to Dashboard</button>
         <section className={'module-hero color-' + selectedModule.id}><div className="module-hero-icon">{MODULE_ICONS[selectedModule.id - 1]}</div><div><span className="banner-tag">MODULE {selectedModule.id}</span><h1>{selectedModule.name}</h1><div className="progress light"><div style={{ width: moduleProgress(member, selectedModule.id) + '%' }} /></div><p>{moduleProgress(member, selectedModule.id)}% completed - You are doing great!</p></div></section>
-        {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • Unlimited Practice Quiz and Grand Test attempts</div>
-          : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All quizzes + Grand Test • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
+        {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All current + future Grand Tests • Unlimited attempts</div>
+          : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
@@ -1303,17 +1467,43 @@ export default function App() {
           </section> : <div className="card mastery-card"><span>🎙️</span><div><h3>Podcast coming soon</h3><p>Module {selectedModule.id} podcast is being prepared. Meanwhile revise with FlashCards and CheatSheets.</p></div><button className="btn primary" onClick={() => chooseTab('FlashCards')}>Open FlashCards</button></div>}
         </div>}
 
-        {activeTab === 'Practice Quizzes' && <div className="grid">{[1, 2, 3, 4, 5].map(n => {
-          const key = selectedModule.id + '-quiz' + n; const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
-          const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n).map(a => a.score))
-          return <div className={'card quiz-card color-' + n} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p><button className="btn indigo" onClick={() => requestQuiz(selectedModule, n)}>{unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
-        })}</div>}
-        {activeTab === 'Grand Test' && <div className="card grand-card"><span className="module-no">🏆 100Qs</span><h3>Grand Test - Module {selectedModule.id}</h3><p className="muted">Full module test like the final exam pattern. {hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocks[selectedModule.id + '-grand'] ? 'Unlocked' : 'Locked'}</p><button className="btn primary" onClick={() => requestGrand(selectedModule)}>{unlocks[selectedModule.id + '-grand'] || hasPack(selectedModule.id) ? 'Start Grand Test' : 'Unlock Grand Test'}</button></div>}
+        {activeTab === 'Practice Quizzes' && (<>
+          <div className="resource-head"><div><h2>📝 Practice Quizzes</h2><p>Prathi 100Qs Grand Test set nunchi 5 Practice Quizzes. Set 1 = Quiz 1-5, Set 2 = Quiz 6-10, Set 3 = Quiz 11-15 ila continue avuthayi.</p></div><span className="count-badge">{selectedRealQuestionSets.length || 1} set{selectedRealQuestionSets.length === 1 ? '' : 's'} • {selectedQuestionSets.length * 5} quizzes</span></div>
+          {selectedQuestionSets.map(set => {
+            const range = practiceRange(set.set_no)
+            return <section key={set.set_no} style={{ marginTop: 18 }}>
+              <h3 className="section-title">🏆 Grand Test {set.set_no} Practice • Quiz {range[0]}-{range[1]}{set.sample ? ' • Sample' : ''}</h3>
+              <div className="grid">{[1, 2, 3, 4, 5].map(part => {
+                const n = range[0] + part - 1
+                const key = selectedModule.id + '-quiz' + n
+                const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
+                const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n).map(a => a.score))
+                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p><button className="btn indigo" onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
+              })}</div>
+            </section>
+          })}
+        </>)}
+        {activeTab === 'Grand Test' && (<>
+          <div className="resource-head"><div><h2>🏆 Grand Tests - Module {selectedModule.id}</h2><p>Each Grand Test is a separate 100Qs full-module set covering all topics. Practice 5+ Grand Tests to build 100% pass confidence.</p></div><span className="count-badge">{selectedRealQuestionSets.length} / 5+ uploaded</span></div>
+          <div className="grid">
+            {selectedQuestionSets.map(set => {
+              const key = grandUnlockKey(selectedModule.id, set.set_no)
+              const unlocked = unlocks[key] || hasPack(selectedModule.id)
+              const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'grand' && (a.setNo || a.quizNo || 1) === set.set_no).map(a => a.score))
+              const range = practiceRange(set.set_no)
+              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{best ? ' - Best score: ' + best + '/100' : ''}</p><button className="btn primary" onClick={() => requestGrand(selectedModule, set.set_no)}>{unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
+            })}
+            {selectedRealQuestionSets.length < 5 && Array.from({ length: 5 - Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) }, (_, i) => {
+              const setNo = Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) + i + 1
+              return <div className="card grand-card coming-soon" key={'coming-' + setNo}><span className="module-no">🏆 100Qs</span><h3>Grand Test {setNo}</h3><p className="muted">Coming soon. New 100Qs set upload ayina ventane ikkada open avuthundi.</p><button className="btn" disabled>Coming Soon</button></div>
+            })}
+          </div>
+        </>)}
       </>)}
 
       {member && view === 'quiz' && quiz && (<>
         <button className="btn" onClick={() => setView(quiz.type === 'weak' ? 'dashboard' : 'module')}>{quiz.type === 'weak' ? 'Back to Dashboard' : 'Back to Module'}</button>
-        <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (20Qs)')}</h1>
+        <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) + ' (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (Grand Test ' + (quiz.setNo || Math.ceil(quiz.quizNo / 5)) + ', 20Qs)')}</h1>
         {quiz.type === 'weak' && <p className="muted">Wrong questions and weak topics will return again until you master them.</p>}
         {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span></div>}
         {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
