@@ -77,6 +77,86 @@ function parseCSV(text) {
   if (cell || row.length) { row.push(cell.trim()); rows.push(row) }
   return rows.filter(r => r.some(Boolean))
 }
+
+function normalizeHeader(v) { return txt(v).replace(/^\uFEFF/, '').toLowerCase().replace(/[^a-z0-9]+/g, '') }
+function findHeaderIndex(headers, aliases) {
+  for (const alias of aliases) {
+    const index = headers.indexOf(alias)
+    if (index >= 0) return index
+  }
+  return -1
+}
+function isQuestionIdText(v) { return /^(?:M\d+[-_ ]?Q[-_ ]?\d+|Q[-_ ]?\d+|QUESTION[-_ ]?\d+|\d+)$/i.test(txt(v)) }
+function isValidQuestion(q) {
+  return Boolean(q && txt(q.q).length >= 5 && !isQuestionIdText(q.q) && Array.isArray(q.options) && q.options.length === 4 && q.options.every(o => txt(o)) && Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 3)
+}
+function brokenQuestionCount(questions) { return (questions || []).filter(q => !isValidQuestion(q)).length }
+function parseAnswerIndex(value, options) {
+  const raw = txt(value)
+  if (!raw) return -1
+  const upper = raw.toUpperCase()
+  if (/^[A-D]$/.test(upper)) return upper.charCodeAt(0) - 65
+  const letterMatch = upper.match(/^(?:OPTION\s*)?\(?([A-D])\)?(?:\s*[.):-].*)?$/)
+  if (letterMatch) return letterMatch[1].charCodeAt(0) - 65
+  if (/^[1-4]$/.test(raw)) return Number(raw) - 1
+  const numberMatch = upper.match(/^OPTION\s*([1-4])$/)
+  if (numberMatch) return Number(numberMatch[1]) - 1
+  const normalized = raw.replace(/^[A-D][.):-]\s*/i, '').trim().toLowerCase()
+  return (options || []).findIndex(o => txt(o).toLowerCase() === normalized)
+}
+function questionColumnMap(row) {
+  const headers = (row || []).map(normalizeHeader)
+  const map = {
+    id: findHeaderIndex(headers, ['questionid', 'qid', 'id', 'sno', 'serialno', 'questionno', 'qno']),
+    module: findHeaderIndex(headers, ['module', 'moduleno', 'moduleid', 'modulecode']),
+    unit: findHeaderIndex(headers, ['unit', 'unitname', 'unitno', 'unitnumber', 'unitcode']),
+    topic: findHeaderIndex(headers, ['topic', 'topicname', 'subtopic', 'concept']),
+    question: findHeaderIndex(headers, ['question', 'questionen', 'questiontext', 'questionstatement', 'mcq', 'qtext', 'ques', 'q']),
+    optionA: findHeaderIndex(headers, ['optiona', 'optionaen', 'choicea', 'option1', 'choice1', 'answera', 'a']),
+    optionB: findHeaderIndex(headers, ['optionb', 'optionben', 'choiceb', 'option2', 'choice2', 'answerb', 'b']),
+    optionC: findHeaderIndex(headers, ['optionc', 'optioncen', 'choicec', 'option3', 'choice3', 'answerc', 'c']),
+    optionD: findHeaderIndex(headers, ['optiond', 'optionden', 'choiced', 'option4', 'choice4', 'answerd', 'd']),
+    answer: findHeaderIndex(headers, ['answer', 'correctanswer', 'correctoption', 'answerkey', 'correctchoice', 'correct', 'ans', 'key']),
+    explanation: findHeaderIndex(headers, ['explanation', 'explanationen', 'rationale', 'solution', 'reason'])
+  }
+  return map.question >= 0 && [map.optionA, map.optionB, map.optionC, map.optionD].every(i => i >= 0) && map.answer >= 0 ? map : null
+}
+function looksLikeQuestionHeader(row) {
+  const headers = (row || []).map(normalizeHeader)
+  return headers.some(h => ['question', 'questionen', 'questiontext', 'optiona', 'optionb', 'optionc', 'optiond', 'correctoption', 'correctanswer', 'answerkey'].includes(h))
+}
+function detectQuestionColumns(rows) {
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const map = questionColumnMap(rows[i])
+    if (map) return { map, headerIndex: i, label: map.id >= 0 || map.module >= 0 || map.unit >= 0 ? 'Question ID / Module / Unit / Topic CSV' : 'Standard Question CSV' }
+    if (looksLikeQuestionHeader(rows[i])) return { map: null, headerIndex: i, headers: rows[i], label: 'Unsupported CSV header' }
+  }
+  const r = rows[0] || []
+  for (let answerIndex = 5; answerIndex < Math.min(r.length, 14); answerIndex++) {
+    if (!/^[A-D]$/i.test(txt(r[answerIndex]))) continue
+    const questionIndex = answerIndex - 5
+    const question = txt(r[questionIndex])
+    const options = r.slice(answerIndex - 4, answerIndex).map(txt)
+    if (question.length >= 10 && !isQuestionIdText(question) && options.every(Boolean)) {
+      return {
+        map: {
+          id: questionIndex > 0 ? 0 : -1, module: -1, unit: -1,
+          topic: questionIndex === 0 ? 7 : questionIndex === 1 ? 8 : questionIndex - 1,
+          question: questionIndex, optionA: answerIndex - 4, optionB: answerIndex - 3,
+          optionC: answerIndex - 2, optionD: answerIndex - 1, answer: answerIndex,
+          explanation: answerIndex + 1 < r.length ? answerIndex + 1 : -1
+        },
+        headerIndex: -1, label: 'Headerless Question CSV'
+      }
+    }
+  }
+  return { map: { id: -1, module: -1, unit: -1, topic: 7, question: 0, optionA: 1, optionB: 2, optionC: 3, optionD: 4, answer: 5, explanation: 6 }, headerIndex: -1, label: 'Simple Question CSV' }
+}
+function formatUnitLabel(v) {
+  const t = txt(v)
+  if (!t) return ''
+  return /^\d+$/.test(t) ? 'Unit ' + t : t
+}
 function sampleQuestions(mod) {
   return Array.from({ length: 100 }, (_, i) => {
     const topic = mod.topics[i % mod.topics.length]
@@ -88,6 +168,8 @@ function sampleQuestions(mod) {
 }
 function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN') }
 function formatTime(sec) { const t = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss }
+function quizAllowedSecondsFor(type) { return type === 'grand' ? 100 * 60 : 15 * 60 }
+function quizAllowedLabel(type) { return type === 'grand' ? '100 mins' : '15 mins' }
 function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB' }
 const RESOURCE_LABELS = { questions: 'Quiz Questions CSV', resources: 'Resources Excel', podcast: 'Podcast Audio' }
 function detectFileModule(fileName) {
@@ -201,6 +283,7 @@ export default function App() {
   const [musicPlaying, setMusicPlaying] = useState(false)
   const musicRef = useRef(null)
   const [quiz, setQuiz] = useState(null)
+  const [quizNow, setQuizNow] = useState(Date.now())
   const [payment, setPayment] = useState(null)
   const [profileForm, setProfileForm] = useState({})
   const [isAdmin, setIsAdmin] = useState(false)
@@ -273,6 +356,13 @@ export default function App() {
     attempts, unlocked: unlocks, flashViewed, resourcesViewed
   } : null, [user, profile, attempts, unlocks, flashViewed, resourcesViewed])
 
+  const quizAllowedSeconds = quiz ? (quiz.allowedSeconds || quizAllowedSecondsFor(quiz.type)) : 0
+  const quizElapsedSeconds = quiz ? (quiz.submitted ? Number(quiz.durationSeconds || 0) : Math.max(0, Math.floor((quizNow - (quiz.startedAt || quizNow)) / 1000))) : 0
+  const quizRemainingSeconds = Math.max(0, quizAllowedSeconds - quizElapsedSeconds)
+  const quizExtraSeconds = quiz ? (quiz.submitted ? Number(quiz.extraSeconds ?? Math.max(0, quizElapsedSeconds - quizAllowedSeconds)) : Math.max(0, quizElapsedSeconds - quizAllowedSeconds)) : 0
+  const quizOvertime = Boolean(quiz && (quizExtraSeconds > 0 || (!quiz.submitted && quizElapsedSeconds >= quizAllowedSeconds)))
+  const quizAnsweredCount = quiz ? Object.keys(quiz.answers || {}).length : 0
+
   useEffect(() => save('pronittt_questions_v2', bank), [bank])
   useEffect(() => save('pronittt_resources_v2', resourcesData), [resourcesData])
   useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [])
@@ -285,6 +375,12 @@ export default function App() {
     window.addEventListener('appinstalled', onAppInstalled)
     return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt); window.removeEventListener('appinstalled', onAppInstalled) }
   }, [])
+  useEffect(() => {
+    if (view !== 'quiz' || !quiz?.startedAt || quiz.submitted) return
+    setQuizNow(Date.now())
+    const t = setInterval(() => setQuizNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [view, quiz?.startedAt, quiz?.submitted])
   async function installApp() {
     if (appInstalled) return
     if (!installPrompt) { setInstallHelpOpen(true); return }
@@ -350,7 +446,7 @@ export default function App() {
       }
       if (p.data) setProfile(p.data)
       const a = await supabase.from('attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false })
-      if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at })))
+      if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at, durationSeconds: x.duration_seconds, allowedSeconds: x.allowed_seconds, extraSeconds: x.extra_seconds })))
       const un = await supabase.from('unlocks').select('*').eq('user_id', u.id)
       if (un.data) { const obj = {}; un.data.forEach(x => { obj[x.unlock_key] = true }); setUnlocks(obj) }
       const qa = await supabase.from('question_attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).limit(2000)
@@ -692,18 +788,21 @@ export default function App() {
     const partNo = type === 'quiz' ? ((quizNo - 1) % 5) + 1 : 0
     const all = getQuestions(moduleId, resolvedSetNo)
     const questions = type === 'grand' ? all.slice(0, 100) : all.slice((partNo - 1) * 20, partNo * 20)
+    if (brokenQuestionCount(questions)) { setError('This test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     const storedQuizNo = type === 'grand' ? resolvedSetNo : quizNo
-    setQuiz({ moduleId, type, quizNo: storedQuizNo, setNo: resolvedSetNo, partNo, questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
+    const startedAt = Date.now(); setQuizNow(startedAt); setQuiz({ moduleId, type, quizNo: storedQuizNo, setNo: resolvedSetNo, partNo, questions, answers: {}, submitted: false, score: 0, startedAt, allowedSeconds: quizAllowedSecondsFor(type) }); setView('quiz'); window.scrollTo(0, 0)
   }
   function hasPack(moduleId) { return Boolean(unlocks['all-modules-pack'] || unlocks['module-' + moduleId + '-pack']) }
   function requestQuiz(mod, quizNo, setNo) {
     const resolvedSetNo = Number(setNo || Math.ceil(quizNo / 5))
     const key = mod.id + '-quiz' + quizNo
+    if (brokenQuestionCount(questionSetFor(mod.id, resolvedSetNo)?.questions)) { setError('This test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo, resolvedSetNo)
     else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: 10, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
   }
   function requestGrand(mod, setNo = 1) {
     const key = grandUnlockKey(mod.id, setNo)
+    if (brokenQuestionCount(questionSetFor(mod.id, setNo)?.questions)) { setError('This Grand Test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', setNo, setNo)
     else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: 50, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
   }
@@ -722,13 +821,13 @@ export default function App() {
     weakAttempts.forEach(a => { if (!(a.questionKey in latest)) { latest[a.questionKey] = a.correct; if (!a.correct) wrongKeys.add(a.questionKey) } })
     const moduleIds = moduleId ? [moduleId] : MODULES.map(m => m.id)
     let pool = moduleIds.flatMap(mid => allModuleQuestions(mid))
-    pool = Array.from(new Map(pool.map(q => [q.moduleId + '|' + q.questionKey, q])).values())
+    pool = Array.from(new Map(pool.map(q => [q.moduleId + '|' + q.questionKey, q])).values()).filter(q => isValidQuestion(q))
     pool = pool.filter(q => wrongKeys.has(q.questionKey) || (topic && q.topic === topic))
     if (topic) pool = pool.filter(q => q.topic === topic)
     pool.sort((a, b) => (wrongKeys.has(b.questionKey) ? 1 : 0) - (wrongKeys.has(a.questionKey) ? 1 : 0) || Math.random() - 0.5)
     const questions = pool.slice(0, 20)
     if (!questions.length) { setMessage('No weak questions are pending. Excellent mastery!'); return }
-    setQuiz({ moduleId: moduleId || 0, type: 'weak', quizNo: 0, topic: topic || '', questions, answers: {}, submitted: false, score: 0 }); setView('quiz'); window.scrollTo(0, 0)
+    const startedAt = Date.now(); setQuizNow(startedAt); setQuiz({ moduleId: moduleId || 0, type: 'weak', quizNo: 0, topic: topic || '', questions, answers: {}, submitted: false, score: 0, startedAt, allowedSeconds: quizAllowedSecondsFor('weak') }); setView('quiz'); window.scrollTo(0, 0)
   }
   function unlockPayment() {
     if (!payment || !user) return
@@ -741,10 +840,15 @@ export default function App() {
     else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
   }
   function submitQuiz() {
-    if (!quiz || !user) return
+    if (!quiz || !user || quiz.submitted) return
     const score = quiz.questions.reduce((s, q, i) => s + (quiz.answers[i] === q.answer ? 1 : 0), 0)
-    setQuiz({ ...quiz, submitted: true, score })
-    const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, setNo: quiz.setNo || (quiz.type === 'grand' ? quiz.quizNo || 1 : Math.ceil((quiz.quizNo || 1) / 5)), score, total: quiz.questions.length, date: new Date().toISOString() }
+    const submittedAt = Date.now()
+    const allowedSeconds = quiz.allowedSeconds || quizAllowedSecondsFor(quiz.type)
+    const durationSeconds = Math.max(0, Math.round((submittedAt - (quiz.startedAt || submittedAt)) / 1000))
+    const extraSeconds = Math.max(0, durationSeconds - allowedSeconds)
+    setQuizNow(submittedAt)
+    setQuiz({ ...quiz, submitted: true, score, submittedAt, allowedSeconds, durationSeconds, extraSeconds })
+    const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, setNo: quiz.setNo || (quiz.type === 'grand' ? quiz.quizNo || 1 : Math.ceil((quiz.quizNo || 1) / 5)), score, total: quiz.questions.length, date: new Date(submittedAt).toISOString(), durationSeconds, allowedSeconds, extraSeconds }
     const next = [attempt, ...attempts]; setAttempts(next)
     const rows = quiz.questions.map((q, i) => {
       const mid = q.moduleId || quiz.moduleId || selectedModule.id
@@ -752,9 +856,13 @@ export default function App() {
     })
     const nextWeak = [...rows, ...weakAttempts].slice(0, 3000); setWeakAttempts(nextWeak)
     cacheUser({ attempts: next, weakAttempts: nextWeak })
-    try { supabase.from('attempts').insert({ user_id: user.id, module_id: quiz.moduleId, type: quiz.type, quiz_no: quiz.quizNo, score, total: quiz.questions.length }).then(() => {}, () => {}) } catch {}
+    try {
+      const baseAttemptRow = { user_id: user.id, module_id: quiz.moduleId, type: quiz.type, quiz_no: quiz.quizNo, score, total: quiz.questions.length }
+      const timedAttemptRow = { ...baseAttemptRow, duration_seconds: durationSeconds, allowed_seconds: allowedSeconds, extra_seconds: extraSeconds }
+      supabase.from('attempts').insert(timedAttemptRow).then(async ({ error }) => { if (error) await supabase.from('attempts').insert(baseAttemptRow) }, async () => { await supabase.from('attempts').insert(baseAttemptRow) })
+    } catch {}
     try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
-    logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length)
+    logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length + ' time ' + formatTime(durationSeconds) + (extraSeconds ? ' extra +' + formatTime(extraSeconds) : ''))
     window.scrollTo(0, 0)
   }
   useEffect(() => { window.scrollTo(0, 0) }, [view])
@@ -1031,20 +1139,39 @@ export default function App() {
   async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false, replaceSetNo = null) {
     setError(''); setMessage('')
     const rows = parseCSV(await file.text())
-    const start = rows[0] && /question/i.test(rows[0][0]) ? 1 : 0
+    const detected = detectQuestionColumns(rows)
     const errors = []; const questions = []; const seen = new Map()
-    rows.slice(start).forEach((r, idx) => {
-      const rowNo = idx + start + 1
-      let ans = txt(r[5]).toUpperCase(); let answer = ['A', 'B', 'C', 'D'].indexOf(ans)
-      if (answer < 0) answer = parseInt(ans, 10) - 1
-      const q = { q: txt(r[0]), options: [txt(r[1]), txt(r[2]), txt(r[3]), txt(r[4])], answer, explanation: txt(r[6]), topic: txt(r[7]) }
-      if (!q.q || q.options.some(o => !o) || answer < 0 || answer > 3) errors.push('Row ' + rowNo + ': question, 4 options and answer A-D are required')
-      else {
-        const key = questionKey(moduleId, q)
-        if (seen.has(key)) errors.push('Row ' + rowNo + ': duplicate question already in row ' + seen.get(key))
-        else { seen.set(key, rowNo); questions.push(q) }
-      }
-    })
+    if (!detected.map) {
+      errors.push('CSV header not recognized. Detected columns: ' + (detected.headers || []).join(', ') + '. Required columns: Question, Option_A, Option_B, Option_C, Option_D, Answer. Question_ID, Module, Unit and Topic columns are also supported.')
+    } else {
+      const map = detected.map
+      const start = detected.headerIndex + 1
+      let moduleMismatch = 0; let csvModule = null
+      rows.slice(start).forEach((r, idx) => {
+        const rowNo = idx + start + 1
+        const cell = index => index >= 0 ? txt(r[index]) : ''
+        const options = [cell(map.optionA), cell(map.optionB), cell(map.optionC), cell(map.optionD)]
+        const answer = parseAnswerIndex(cell(map.answer), options)
+        const unit = cell(map.unit)
+        const q = {
+          id: cell(map.id), q: cell(map.question), options, answer,
+          explanation: cell(map.explanation), topic: cell(map.topic) || formatUnitLabel(unit), unit
+        }
+        const moduleMatch = cell(map.module).match(/(?:^|\D)([1-8])(?:\D|$)/)
+        if (moduleMatch) {
+          csvModule = Number(moduleMatch[1])
+          if (csvModule !== moduleId) moduleMismatch++
+        }
+        if (!isValidQuestion(q)) errors.push('Row ' + rowNo + ': actual question, 4 options and answer A-D are required. Check the Question, Option_A-D and Answer columns.')
+        else if (new Set(options.map(o => o.toLowerCase())).size !== 4) errors.push('Row ' + rowNo + ': duplicate options found. All 4 options must be different.')
+        else {
+          const key = questionKey(moduleId, q)
+          if (seen.has(key)) errors.push('Row ' + rowNo + ': duplicate question already in row ' + seen.get(key))
+          else { seen.set(key, rowNo); questions.push(q) }
+        }
+      })
+      if (moduleMismatch) errors.push('CSV Module column shows Module ' + csvModule + ' in ' + moduleMismatch + ' rows, but Module ' + moduleId + ' is selected. Select the correct module before publishing.')
+    }
     if (questions.length !== 100) errors.push('Exactly 100 valid questions required for one Grand Test. Found ' + questions.length + '. Each CSV must be one complete 100Qs set covering all module topics.')
     const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
     const newKeys = new Set(questions.map(q => questionKey(moduleId, q)))
@@ -1059,7 +1186,7 @@ export default function App() {
     setPendingMismatchConfirm(false)
     setPending({
       type: 'questions', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name),
-      data: questions, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap,
+      data: questions, csvFormat: detected.label, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap,
       counts: { Questions: questions.length, GrandTest: setNo, SetNo: setNo, PracticeQuizzes: range[0] + '-' + range[1], TopicsCovered: topicsCovered },
       errors: errors.slice(0, 20)
     })
@@ -1637,7 +1764,7 @@ export default function App() {
               <div className="card">
                 <h3>1. Add Grand Test CSV Set (100Qs)</h3>
                 <p className="muted">File name example: M{adminModule}_Set{adminNextSetNo}_Questions.csv<br /><strong>Current: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions</strong><br />Next upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}. Previous Grand Tests will not be replaced.</p>
-                <p className="muted">Exactly 100 questions covering all module topics. Columns: question, optionA, optionB, optionC, optionD, answer, explanation, topic (optional)</p>
+                <p className="muted">Exactly 100 questions covering all module topics.<br /><strong>Supported CSV 1:</strong> Question_ID, Module, Unit_No, Unit, Topic, Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation<br /><strong>Supported CSV 2:</strong> question, optionA, optionB, optionC, optionD, answer, explanation, topic<br />Check the first 3 questions in Preview before publishing.</p>
                 {questionSetsError && <div className="error">{questionSetsError}</div>}
                 <input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file) }} />
               </div>
@@ -1672,9 +1799,11 @@ export default function App() {
               {adminQuestionSets.length ? <div className="grid">{adminQuestionSets.map(set => {
                 const target = activeUploadFor(adminModule, 'questions', uploadHistory, set.set_no)
                 const range = practiceRange(set.set_no)
+                const broken = brokenQuestionCount(set.questions)
                 return <div className={'card quiz-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}>
                   <span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3>
                   <p className="muted">Practice Quiz {range[0]}-{range[1]}<br />{set.file_name || 'Questions CSV'}<br />{set.questions.length} questions{set.updated_at ? ' • ' + formatDateTime(set.updated_at) : ''}</p>
+                  {broken > 0 && <div className="broken-set-warning">⚠️ {broken} questions were read incorrectly. Use <strong>Replace This Set</strong> and upload the same CSV again. Do not upload it as a new Grand Test.</div>}
                   <div className="history-actions">
                     <label className="btn small-btn file-btn">Replace This Set<input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file, adminModule, true, set.set_no) }} /></label>
                     <button className="btn danger-btn small-btn" disabled={historyBusy || !target} onClick={() => setDeleteTarget(target)}>Delete This Set</button>
@@ -1688,7 +1817,9 @@ export default function App() {
               <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? (pending.replaceSetNo ? 'Replace Grand Test ' + pending.replaceSetNo : 'New Grand Test ' + pending.setNo) : 'Resources Excel'}</h3>
               <p className="muted">File: {pending.fileName}</p>
               {pending.detectedModule && pending.detectedModule !== pending.moduleId && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> The file name looks like Module {pending.detectedModule}, but Module {pending.moduleId} is selected.<label className="check-label"><input type="checkbox" checked={pendingMismatchConfirm} onChange={e => setPendingMismatchConfirm(e.target.checked)} /> Yes, this file is correct for Module {pending.moduleId}. Publish it.</label></div>}
+              {pending.type === 'questions' && pending.csvFormat && <p><strong>CSV Format:</strong> {pending.csvFormat}</p>}
               {Object.entries(pending.counts).map(([k, v]) => <p key={k}><strong>{k}:</strong> {v}</p>)}
+              {pending.type === 'questions' && pending.data.length > 0 && <div className="question-preview-list"><h4>Question Preview - check before publishing</h4>{pending.data.slice(0, 3).map((q, i) => <div className="question-preview" key={i}><strong>{i + 1}. {q.q}</strong>{q.topic && <span>{q.topic}</span>}<ol type="A">{q.options.map((option, optionIndex) => <li className={optionIndex === q.answer ? 'correct-option-preview' : ''} key={optionIndex}>{option}{optionIndex === q.answer ? ' ✓ Correct' : ''}</li>)}</ol></div>)}</div>}
               {pending.errors.length > 0 ? <div className="error">{pending.errors.map((e, i) => <div key={i}>{e}</div>)}</div>
                 : <div className="success">No errors. Ready to publish. {pending.type === 'questions' ? (pending.replaceSetNo ? 'Only Grand Test ' + pending.replaceSetNo + ' will replace. Other Grand Tests remain active.' : 'Grand Test ' + pending.setNo + ' will be added. Previous Grand Tests remain active and will not be replaced.') : 'Only Module ' + pending.moduleId + ' resources will update.'}</div>}
               <div className="row" style={{ marginTop: 16 }}>
@@ -1753,6 +1884,7 @@ export default function App() {
 
     <main className="wrap">
       {message && view !== 'home' && <div className="success" style={{ marginBottom: 16 }}>{message}</div>}
+      {error && view !== 'home' && view !== 'profile' && !isAdminRoute && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}
 
       {(view === 'home' || !member) && view !== 'quiz' && (<>
         {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
@@ -1820,7 +1952,7 @@ export default function App() {
         <h2 className="section-title">My Modules</h2>
         <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="progress"><div style={{ width: moduleProgress(member, mod.id) + '%' }} /></div><p className="muted">{moduleProgress(member, mod.id)}% completed</p><button className="btn indigo" onClick={() => openModule(mod)}>Continue Learning →</button></div>)}</div>
         <h2 className="section-title">Recent Attempts</h2>
-        <div className="card">{!attempts.length && <p className="muted" style={{ margin: 0 }}>No attempts yet. Start with the free Practice Quiz 1 in any module.</p>}{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test ' + (a.setNo || a.quizNo || 1) : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
+        <div className="card">{!attempts.length && <p className="muted" style={{ margin: 0 }}>No attempts yet. Start with the free Practice Quiz 1 in any module.</p>}{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test ' + (a.setNo || a.quizNo || 1) : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}{a.durationSeconds != null && <> • Time {formatTime(a.durationSeconds)}</>}{Number(a.extraSeconds || 0) > 0 && <span className="extra-time-inline"> • Extra Time Taken +{formatTime(a.extraSeconds)}</span>}</p>)}</div>
       </>)}
 
       {member && view === 'module' && (<>
@@ -1918,6 +2050,7 @@ export default function App() {
           <div className="resource-head"><div><h2>📝 Practice Quizzes</h2><p>Every 100-question Grand Test set gives 5 Practice Quizzes. Set 1 = Quizzes 1-5, Set 2 = Quizzes 6-10, Set 3 = Quizzes 11-15, and so on.</p></div><span className="count-badge">{selectedRealQuestionSets.length || 1} set{selectedRealQuestionSets.length === 1 ? '' : 's'} • {selectedQuestionSets.length * 5} quizzes</span></div>
           {selectedQuestionSets.map(set => {
             const range = practiceRange(set.set_no)
+            const broken = brokenQuestionCount(set.questions)
             return <section key={set.set_no} style={{ marginTop: 18 }}>
               <h3 className="section-title">🏆 Grand Test {set.set_no} Practice • Quiz {range[0]}-{range[1]}{set.sample ? ' • Sample' : ''}</h3>
               <div className="grid">{[1, 2, 3, 4, 5].map(part => {
@@ -1925,7 +2058,7 @@ export default function App() {
                 const key = selectedModule.id + '-quiz' + n
                 const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
                 const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n).map(a => a.score))
-                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p><button className="btn indigo" onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
+                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn indigo" disabled={broken > 0} onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
               })}</div>
             </section>
           })}
@@ -1938,7 +2071,8 @@ export default function App() {
               const unlocked = unlocks[key] || hasPack(selectedModule.id)
               const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'grand' && (a.setNo || a.quizNo || 1) === set.set_no).map(a => a.score))
               const range = practiceRange(set.set_no)
-              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{best ? ' - Best score: ' + best + '/100' : ''}</p><button className="btn primary" onClick={() => requestGrand(selectedModule, set.set_no)}>{unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
+              const broken = brokenQuestionCount(set.questions)
+              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{best ? ' - Best score: ' + best + '/100' : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn primary" disabled={broken > 0} onClick={() => requestGrand(selectedModule, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
             })}
             {selectedRealQuestionSets.length < 5 && Array.from({ length: 5 - Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) }, (_, i) => {
               const setNo = Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) + i + 1
@@ -1952,8 +2086,13 @@ export default function App() {
         <button className="btn" onClick={() => setView(quiz.type === 'weak' ? 'dashboard' : 'module')}>{quiz.type === 'weak' ? 'Back to Dashboard' : 'Back to Module'}</button>
         <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) + ' (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (Grand Test ' + (quiz.setNo || Math.ceil(quiz.quizNo / 5)) + ', 20Qs)')}</h1>
         {quiz.type === 'weak' && <p className="muted">Wrong questions and weak topics will return again until you master them.</p>}
-        <div className="quiz-feedback-row"><span>Found an error in a question or answer key?</span><button className="btn small-btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') })}>📝 Report Test Issue</button></div>
-        {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span></div>}
+        <div className={'quiz-timer-bar' + (quizOvertime ? ' overtime' : quizRemainingSeconds <= 60 && !quiz.submitted ? ' warning' : '') + (quiz.submitted ? ' submitted' : '')} role="timer" aria-label={quizOvertime ? 'Extra time ' + formatTime(quizExtraSeconds) : 'Time remaining ' + formatTime(quizRemainingSeconds)}>
+          <div className="quiz-timer-main"><span>{quiz.submitted ? (quizExtraSeconds > 0 ? '🔴 Extra Time Taken' : '✅ Completed In') : quizOvertime ? '🔴 Extra Time' : '⏱️ Time Remaining'}</span><strong>{quiz.submitted ? (quizExtraSeconds > 0 ? '+' + formatTime(quizExtraSeconds) : formatTime(quizElapsedSeconds)) : quizOvertime ? '+' + formatTime(quizExtraSeconds) : formatTime(quizRemainingSeconds)}</strong></div>
+          <div className="quiz-timer-details"><span>Allowed: <strong>{quizAllowedLabel(quiz.type)}</strong></span><span>Time taken: <strong>{formatTime(quizElapsedSeconds)}</strong></span><span><strong>{quizAnsweredCount}/{quiz.questions.length}</strong> answered</span></div>
+          <div className="quiz-timer-progress"><div style={{ width: Math.min(100, quizAllowedSeconds ? (quizElapsedSeconds / quizAllowedSeconds) * 100 : 0) + '%' }} /></div>
+          {quizOvertime && !quiz.submitted && <p>Time limit completed. Extra time is counting in red. You can continue and submit.</p>}
+        </div>
+        {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span><div className="quiz-time-summary"><div><span>Allowed Time</span><strong>{formatTime(quizAllowedSeconds)} ({quizAllowedLabel(quiz.type)})</strong></div><div><span>Time Taken</span><strong>{formatTime(quizElapsedSeconds)}</strong></div><div className={quizExtraSeconds > 0 ? 'extra-time-red' : 'within-time'}><span>Extra Time Taken</span><strong>{quizExtraSeconds > 0 ? '+' : ''}{formatTime(quizExtraSeconds)}</strong><small>{quizExtraSeconds > 0 ? 'Beyond the time limit' : 'Completed within time'}</small></div></div></div>}
         {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
           {q.options.map((opt, oi) => {
             let cls = 'quiz-option'; if (quiz.answers[i] === oi) cls += ' selected'
@@ -1963,8 +2102,8 @@ export default function App() {
           })}
           {quiz.submitted && q.explanation && <p className="muted">{q.explanation}</p>}
         </div>)}
-        {!quiz.submitted ? <button className="btn primary" style={{ marginTop: 22, fontSize: 18 }} onClick={submitQuiz}>Submit Test</button>
-          : <div className="row" style={{ marginTop: 22 }}>{quiz.type === 'weak' && <button className="btn primary" onClick={() => startWeakPractice(quiz.moduleId, quiz.topic)}>🎯 Practice Weak Topics Again</button>}<button className="btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', rating: quiz.score / quiz.questions.length >= 0.8 ? 5 : 4, subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', message: 'My score: ' + quiz.score + '/' + quiz.questions.length + '\nFeedback: ', context: 'Test result - Module ' + (quiz.moduleId || 'All') + ' ' + quiz.type })}>💬 Give Test Feedback</button><button className="btn indigo" onClick={() => setView('dashboard')}>Go to Dashboard</button></div>}
+        {!quiz.submitted ? (<><button className="btn primary" style={{ marginTop: 22, fontSize: 18 }} onClick={submitQuiz}>Submit Test</button><div className="quiz-report-small"><span>Found an error in a question or answer key?</span><button className="report-issue-link" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' - Report Issue', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') + ' - Time taken ' + formatTime(quizElapsedSeconds) + (quizExtraSeconds ? ' - Extra time +' + formatTime(quizExtraSeconds) : '') })}>Report Issue</button></div></>)
+          : (<><div className="row" style={{ marginTop: 22 }}>{quiz.type === 'weak' && <button className="btn primary" onClick={() => startWeakPractice(quiz.moduleId, quiz.topic)}>🎯 Practice Weak Topics Again</button>}<button className="btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', rating: quiz.score / quiz.questions.length >= 0.8 ? 5 : 4, subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', message: 'My score: ' + quiz.score + '/' + quiz.questions.length + '\nTime taken: ' + formatTime(quizElapsedSeconds) + '\nExtra time taken: ' + (quizExtraSeconds ? '+' + formatTime(quizExtraSeconds) : '0:00') + '\nFeedback: ', context: 'Test result - Module ' + (quiz.moduleId || 'All') + ' ' + quiz.type })}>💬 Give Test Feedback</button><button className="btn indigo" onClick={() => setView('dashboard')}>Go to Dashboard</button></div><div className="quiz-report-small"><span>Found an error in a question or answer key?</span><button className="report-issue-link" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' - Report Issue', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') + ' - Time taken ' + formatTime(quizElapsedSeconds) + (quizExtraSeconds ? ' - Extra time +' + formatTime(quizExtraSeconds) : '') })}>Report Issue</button></div></>)}
       </>)}
 
       {member && view === 'profile' && (<>

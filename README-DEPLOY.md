@@ -1,3 +1,62 @@
+# Pro-NITTT V8.5 - Question CSV Column Fix
+
+## Baby, problem enti?
+Screenshot lo question place lo `M2-Q-001` kanipistundi. Options lo `2`, `1`, `Unit 1`, `Characteristics of Professionals` vastunnayi.
+
+Reason: CSV lo `Question_ID, Module, Unit_No, Unit, Topic` ane extra columns unnayi. Old parser first column ne question ani, next 4 columns ne options ani fixed ga teesukundi. Andhuke actual question, options, answer shift ayyayi. All modules lo same CSV format unte anni tests ilane kanipistayi.
+
+## V8.5 lo fix chesindi
+- CSV header names batti columns detect chestundi. Fixed column positions meeda depend avvadu.
+- Ee format correct ga read chestundi: `Question_ID, Module, Unit_No, Unit, Topic, Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation`
+- Simple format kuda work avuthundi: `question, optionA, optionB, optionC, optionD, answer, explanation, topic`
+- `module_code, unit, question_en, option_a, option_b, option_c, option_d, correct_option, explanation_en` format kuda support chestundi.
+- Answer `A/B/C/D`, `Option A`, `1/2/3/4`, leda full correct option text unna kuda detect chestundi.
+- Question ID ni question ga accept cheyyadu. Actual question, 4 different options, correct answer lekapothe publish avvadu.
+- Upload Preview lo first 3 questions, options, correct answer clear ga chupistundi. Publish mundu check cheyyochu.
+- Already wrong ga save ayina Grand Test sets Admin lo red warning tho kanipistayi.
+- Wrong questions unna test learner side open avvadu. Card lo `Update Pending` ani kanipistundi. Payment kuda teesukodu.
+- V8.4 timer mariyu Submit kinda chinna Report Issue kuda ee version lo unnayi.
+
+## Important: deploy tarvatha cheyyalsindi
+Already database lo save ayina wrong data lo actual question, Option C/D, correct answer save avvaledu. Andhuke code deploy chesina matrame old tests automatic ga correct avvavu. Same CSV files ni malli upload cheyyali.
+
+1. V8.5 changed files GitHub lo replace chesi Vercel deploy cheyyi.
+2. Timer SQL inka run cheyyakapothe `supabase-update-v9-test-timer.sql` Supabase lo run cheyyi.
+3. Admin > Upload Content ki vellu.
+4. Module select cheyyi. Red warning unna Grand Test card lo **Replace This Set** click cheyyi.
+5. Ade Grand Test ki sambandhinchina same original CSV select cheyyi. **New Grand Test ga upload cheyyaku.**
+6. Preview lo first 3 actual questions, 4 options, correct answer check cheyyi.
+7. Correct ga unte **Replace Grand Test** publish cheyyi.
+8. All modules lo red warning unna prathi Grand Test set ki ide process repeat cheyyi.
+9. Learner side Practice Quiz open chesi question + options correct ga unnaya check cheyyi.
+
+---
+
+# Pro-NITTT V8.4 - Test Timer + Small Report Issue
+
+## Baby, ee update lo em chesanu
+- Test page top lo unna pedda **Report Test Issue** row remove chesanu.
+- Test last lo **Submit Test button kinda** chinna ga **Report Issue** link matrame unchanu.
+- Result tarvatha kuda action buttons kinda ade chinna **Report Issue** link untundi.
+- **Practice Quiz ki 15 mins timer** add chesanu.
+- **Weak Topic Practice ki kuda 15 mins timer** untundi.
+- **Grand Test ki 100 mins timer** add chesanu.
+- Timer test page lo sticky ga kanipistundi, scroll chesina time kanipistundi. Answered count kuda chupistundi.
+- Last 1 minute lo timer amber colour ki maruthundi.
+- Time complete ayyaka test auto-submit avvadu. Timer **red colour** lo **Extra Time +0:01, +0:02...** ani count avuthundi.
+- Submit chesaka result lo **Allowed Time, Time Taken, Extra Time Taken** clear ga display avuthayi.
+- Extra time unte **Extra Time Taken red colour** lo kanipistundi. Time lopala complete cheste **Completed within time** ani vastundi.
+- Dashboard Recent Attempts lo kuda time mariyu extra time kanipistayi.
+
+## Deployment
+1. Mundu Supabase SQL Editor lo `supabase-update-v9-test-timer.sql` run cheyyi. Idi attempt time history save cheyyadaniki.
+2. SQL run cheyyakapoyina test submit fail avvadu; app basic attempt save chestundi. Kani time history database lo save avvadaniki SQL run cheyyadam better.
+3. Changed-files zip lo unna files GitHub lo replace cheyyi: `package.json`, `README-DEPLOY.md`, `supabase-schema.sql`, `supabase-update-v9-test-timer.sql`, `src/App.jsx`, `src/styles.css`.
+4. Vercel deploy ayyaka Practice Quiz open chesi **15:00** timer, Grand Test open chesi **1:40:00** timer check cheyyi.
+5. Test last ki scroll chesi Submit kinda chinna **Report Issue** unda leda check cheyyi.
+
+---
+
 # Pro-NITTT V8.3 - Mobile PWA App Install
 
 ## Avunu baby, mobile lo direct app laga vastundi

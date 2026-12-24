@@ -41,6 +41,9 @@ create table if not exists public.attempts (
   quiz_no int,
   score int,
   total int,
+  duration_seconds int,
+  allowed_seconds int,
+  extra_seconds int,
   created_at timestamptz default now()
 );
 
@@ -201,6 +204,9 @@ alter table public.attempts add column if not exists type text;
 alter table public.attempts add column if not exists quiz_no int;
 alter table public.attempts add column if not exists score int;
 alter table public.attempts add column if not exists total int;
+alter table public.attempts add column if not exists duration_seconds int;
+alter table public.attempts add column if not exists allowed_seconds int;
+alter table public.attempts add column if not exists extra_seconds int;
 alter table public.attempts add column if not exists created_at timestamptz default now();
 
 -- Pro-NITTT V4 update: Leaderboard + Payments + Weak Topics
@@ -571,6 +577,9 @@ alter table public.attempts add column if not exists type text;
 alter table public.attempts add column if not exists quiz_no int;
 alter table public.attempts add column if not exists score int;
 alter table public.attempts add column if not exists total int;
+alter table public.attempts add column if not exists duration_seconds int;
+alter table public.attempts add column if not exists allowed_seconds int;
+alter table public.attempts add column if not exists extra_seconds int;
 alter table public.attempts add column if not exists created_at timestamptz default now();
 
 create index if not exists attempts_user_module_idx
