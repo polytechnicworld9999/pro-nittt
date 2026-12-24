@@ -523,3 +523,5 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .bulk-progress-track { height:12px; margin-top:10px; overflow:hidden; border-radius:999px; background:#e0e7ff; }
 .bulk-progress-track div { height:100%; border-radius:999px; background:linear-gradient(90deg,#4f46e5,#db2777); transition:width .25s ease; }
 @media(max-width:640px){ .bulk-table{min-width:980px} }
+
+.bulk-file-warnings{margin-top:8px;padding:8px 10px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:10px;font-size:12px;line-height:1.45;text-align:left}
