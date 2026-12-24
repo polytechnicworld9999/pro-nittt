@@ -346,6 +346,7 @@ export default function App() {
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkProgress, setBulkProgress] = useState(null)
   const [bulkMismatchConfirm, setBulkMismatchConfirm] = useState(false)
+  const [renumberBusy, setRenumberBusy] = useState(false)
   const [podcastMismatchConfirm, setPodcastMismatchConfirm] = useState(false)
   const [leaderboard, setLeaderboard] = useState([])
   const [weakAttempts, setWeakAttempts] = useState([])
@@ -533,7 +534,7 @@ export default function App() {
   }
   function activeQuestionSets(moduleId, includeSample = false) {
     const raw = rawQuestionSets(moduleId)
-    const rows = raw.filter(row => row.status !== 'deleted' && Array.isArray(row.questions) && row.questions.length)
+    const rows = raw.filter(row => row.status !== 'deleted' && row.status !== 'renumbering' && Array.isArray(row.questions) && row.questions.length)
       .map(row => ({ ...row, set_no: Number(row.set_no), title: row.title || 'Grand Test ' + row.set_no }))
     if (!rows.some(row => row.set_no === 1) && !raw.some(row => Number(row.set_no) === 1) && bank[moduleId]?.length) {
       rows.push({ module_id: moduleId, set_no: 1, title: 'Grand Test 1', file_name: 'Existing Questions CSV', questions: bank[moduleId], question_count: bank[moduleId].length, status: 'active', updated_at: contentMeta.questions[moduleId] || null, legacy: true })
@@ -545,10 +546,37 @@ export default function App() {
     }
     return rows
   }
+  function smallestMissingSetNo(nums) {
+    const used = new Set((nums || []).map(n => Number(n)).filter(n => n > 0))
+    let next = 1
+    while (used.has(next)) next += 1
+    return next
+  }
   function nextQuestionSetNo(moduleId) {
-    const nums = rawQuestionSets(moduleId).map(row => Number(row.set_no) || 0)
-    if (bank[moduleId]?.length && !nums.includes(1)) nums.push(1)
-    return Math.max(0, ...nums) + 1
+    // Deleted placeholders must not push the next upload forward.
+    // Example: active GT2-GT6 + GT8, missing GT1/GT7 -> generic next upload fills GT1.
+    return smallestMissingSetNo(activeQuestionSets(moduleId).map(row => row.set_no))
+  }
+  function plannedNewSetNo(moduleId, declaredSetNo, usedNums = null) {
+    const used = new Set(usedNums || activeQuestionSets(moduleId).map(row => row.set_no))
+    const declared = Number(declaredSetNo) || 0
+    // Respect the Set number in the file name / CSV when that GT number is free.
+    // This is the root fix: M5_Set1_Questions.csv must become GT1, never GT8.
+    if (declared > 0 && !used.has(declared)) return declared
+    return smallestMissingSetNo([...used])
+  }
+  function grandTestNumberPlan(moduleId, sets = activeQuestionSets(moduleId)) {
+    const sorted = [...(sets || [])].sort((a, b) => Number(a.set_no) - Number(b.set_no))
+    const count = sorted.length
+    const currentNos = sorted.map(set => Number(set.set_no))
+    const fileNos = sorted.map(set => detectFileSetNo(set.file_name))
+    const fileNosUsable = count > 0 && fileNos.every(n => n >= 1 && n <= count) && new Set(fileNos).size === count
+    const targets = fileNosUsable ? fileNos : sorted.map((set, index) => index + 1)
+    const moves = sorted.map((set, index) => ({ set, from: Number(set.set_no), to: targets[index], fileName: set.file_name || '' })).filter(move => move.from !== move.to)
+    const maxNo = Math.max(count, ...currentNos, 0)
+    const missingNos = []
+    for (let n = 1; n <= maxNo; n++) if (!currentNos.includes(n)) missingNos.push(n)
+    return { moduleId, sets: sorted, count, currentNos, targets, moves, missingNos, uneven: moves.length > 0, nextNo: smallestMissingSetNo(currentNos), finalNextNo: count + 1 }
   }
   function questionSetFor(moduleId, setNo) {
     return activeQuestionSets(moduleId, true).find(row => row.set_no === Number(setNo)) || activeQuestionSets(moduleId, true)[0]
@@ -575,6 +603,236 @@ export default function App() {
       })
       return next
     })
+  }
+
+  async function fixGrandTestNumbers(moduleId, options = {}) {
+    if (!supabase) throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.')
+    const selectCols = 'module_id,set_no,title,file_name,questions,question_count,status,created_at,updated_at'
+    let latest = await supabase.from('module_question_sets').select(selectCols).eq('module_id', moduleId)
+    if (latest.error) throw new Error('Grand Test number check failed: ' + latest.error.message + ' Please run supabase-update-v7-multi-grand-tests.sql and check admin email.')
+    let rawRows = latest.data || []
+    // Resume a previous interrupted renumber, if any temporary rows remain.
+    const renumberingRows = rawRows.filter(row => row.status === 'renumbering')
+    for (const row of renumberingRows) {
+      const match = String(row.title || '').match(/GT(\d+)\s+to\s+GT(\d+)/i)
+      const to = match ? Number(match[2]) : Number(row.set_no) - 900
+      if (!to || to < 1) continue
+      const resumed = await supabase.from('module_question_sets').upsert({ module_id: moduleId, set_no: to, title: 'Grand Test ' + to, file_name: row.file_name, questions: row.questions, question_count: row.question_count || row.questions?.length || 0, status: 'active', updated_at: new Date().toISOString(), updated_by: user?.email || '' }, { onConflict: 'module_id,set_no' })
+      if (resumed.error) throw new Error('Previous Grand Test renumber resume failed: ' + resumed.error.message)
+      const cleaned = await supabase.from('module_question_sets').delete().eq('module_id', moduleId).eq('set_no', row.set_no)
+      if (cleaned.error) throw new Error('Previous Grand Test renumber cleanup failed: ' + cleaned.error.message)
+    }
+    if (renumberingRows.length) {
+      latest = await supabase.from('module_question_sets').select(selectCols).eq('module_id', moduleId)
+      if (latest.error) throw new Error('Grand Test number recheck failed: ' + latest.error.message)
+      rawRows = latest.data || []
+    }
+    let sets = rawRows
+      .filter(row => row.status !== 'deleted' && row.status !== 'renumbering' && Array.isArray(row.questions) && row.questions.length)
+      .map(row => ({ ...row, set_no: Number(row.set_no), title: row.title || 'Grand Test ' + row.set_no }))
+    if (!sets.some(row => row.set_no === 1) && !rawRows.some(row => Number(row.set_no) === 1) && bank[moduleId]?.length) {
+      sets.push({ module_id: moduleId, set_no: 1, title: 'Grand Test 1', file_name: 'Existing Questions CSV', questions: bank[moduleId], question_count: bank[moduleId].length, status: 'active', updated_at: contentMeta.questions[moduleId] || null, legacy: true })
+    }
+    sets.sort((a, b) => a.set_no - b.set_no)
+    const plan = grandTestNumberPlan(moduleId, sets)
+    const deletedRows = rawRows.filter(row => row.status === 'deleted')
+    if (!plan.moves.length && !deletedRows.length) {
+      if (!options.quiet) setMessage('Module ' + moduleId + ' Grand Test numbers are already in sequence: ' + (plan.count ? 'GT1 to GT' + plan.count : 'no Grand Tests yet') + '. Next new upload = Grand Test ' + plan.finalNextNo + '.')
+      return { moduleId, moves: [], count: plan.count, nextNo: plan.finalNextNo }
+    }
+    if (!options.skipConfirm) {
+      const moveText = plan.moves.length
+        ? plan.moves.map(move => 'GT' + move.from + ' → GT' + move.to + ' (' + (move.fileName || 'Questions CSV') + ', Practice Quiz ' + practiceRange(move.from).join('-') + ' → ' + practiceRange(move.to).join('-') + ')').join('\n')
+        : 'No active Grand Test will move. Only old deleted placeholder number(s) will be cleaned: GT' + deletedRows.map(row => row.set_no).join(', GT')
+      const ok = window.confirm('Fix Module ' + moduleId + ' Grand Test numbers?\n\nCurrent: ' + (plan.currentNos.length ? 'GT' + plan.currentNos.join(', GT') : 'None') + '\n' + moveText + '\n\nFinal sequence: ' + (plan.count ? 'GT1 to GT' + plan.count : 'None') + '\nNext new upload: Grand Test ' + plan.finalNextNo + '\n\nQuestions will not change. Learner attempts, unlocks, payments and Upload History for the moved Grand Test / Practice Quizzes will also move to the correct numbers.')
+      if (!ok) return null
+    }
+    if (!options.quiet) { setRenumberBusy(true); setError(''); setMessage('') }
+    const warnings = []
+    try {
+      const now = new Date().toISOString()
+      // 1) Attempts first, so a retry can safely finish the question-set move.
+      for (const move of plan.moves) {
+        const swap = plan.currentNos.includes(move.to)
+        const grandTarget = swap ? 9000 + move.to : move.to
+        const grandUpdated = await supabase.from('attempts').update({ quiz_no: grandTarget }).eq('module_id', moduleId).eq('type', 'grand').eq('quiz_no', move.from)
+        if (grandUpdated.error) throw new Error('Attempts update failed: ' + grandUpdated.error.message)
+        const oldRange = practiceRange(move.from)
+        const newRange = practiceRange(move.to)
+        for (let offset = 0; offset < 5; offset++) {
+          const quizTarget = swap ? 9000 + newRange[0] + offset : newRange[0] + offset
+          const quizUpdated = await supabase.from('attempts').update({ quiz_no: quizTarget }).eq('module_id', moduleId).eq('type', 'quiz').eq('quiz_no', oldRange[0] + offset)
+          if (quizUpdated.error) throw new Error('Practice Quiz attempts update failed: ' + quizUpdated.error.message)
+        }
+      }
+      for (const move of plan.moves.filter(move => plan.currentNos.includes(move.to))) {
+        const grandUpdated = await supabase.from('attempts').update({ quiz_no: move.to }).eq('module_id', moduleId).eq('type', 'grand').eq('quiz_no', 9000 + move.to)
+        if (grandUpdated.error) throw new Error('Attempts final update failed: ' + grandUpdated.error.message)
+        const newRange = practiceRange(move.to)
+        for (let offset = 0; offset < 5; offset++) {
+          const quizUpdated = await supabase.from('attempts').update({ quiz_no: newRange[0] + offset }).eq('module_id', moduleId).eq('type', 'quiz').eq('quiz_no', 9000 + newRange[0] + offset)
+          if (quizUpdated.error) throw new Error('Practice Quiz attempts final update failed: ' + quizUpdated.error.message)
+        }
+      }
+      // 2) Unlock keys: grand + its 5 practice quizzes.
+      const keyMappings = []
+      plan.moves.forEach(move => {
+        keyMappings.push({ oldKey: grandUnlockKey(moduleId, move.from), newKey: grandUnlockKey(moduleId, move.to), tempKey: moduleId + '-renumber-grand-' + move.to, oldNo: move.from, newNo: move.to, kind: 'grand' })
+        const oldRange = practiceRange(move.from)
+        const newRange = practiceRange(move.to)
+        for (let offset = 0; offset < 5; offset++) {
+          keyMappings.push({ oldKey: moduleId + '-quiz' + (oldRange[0] + offset), newKey: moduleId + '-quiz' + (newRange[0] + offset), tempKey: moduleId + '-renumber-quiz-' + (newRange[0] + offset), oldNo: oldRange[0] + offset, newNo: newRange[0] + offset, kind: 'quiz' })
+        }
+      })
+      if (keyMappings.length) {
+        const unlockRes = await supabase.from('unlocks').select('user_id,unlock_key').like('unlock_key', moduleId + '-%')
+        if (unlockRes.error) warnings.push('Unlocks: ' + unlockRes.error.message)
+        else {
+          const rows = unlockRes.data || []
+          const existing = new Set(rows.map(row => row.user_id + '|' + row.unlock_key))
+          for (const map of keyMappings) {
+            for (const row of rows.filter(item => item.unlock_key === map.oldKey)) {
+              const tempId = row.user_id + '|' + map.tempKey
+              if (existing.has(tempId)) {
+                const removed = await supabase.from('unlocks').delete().eq('user_id', row.user_id).eq('unlock_key', map.oldKey)
+                if (removed.error) throw new Error('Unlock cleanup failed: ' + removed.error.message)
+              } else {
+                const moved = await supabase.from('unlocks').update({ unlock_key: map.tempKey }).eq('user_id', row.user_id).eq('unlock_key', map.oldKey)
+                if (moved.error) throw new Error('Unlock update failed: ' + moved.error.message)
+                existing.add(tempId)
+              }
+              existing.delete(row.user_id + '|' + map.oldKey)
+            }
+          }
+          for (const map of keyMappings) {
+            const tempRows = rows.filter(item => item.unlock_key === map.oldKey)
+            for (const row of tempRows) {
+              const finalId = row.user_id + '|' + map.newKey
+              if (existing.has(finalId)) {
+                const removed = await supabase.from('unlocks').delete().eq('user_id', row.user_id).eq('unlock_key', map.tempKey)
+                if (removed.error) throw new Error('Unlock merge failed: ' + removed.error.message)
+              } else {
+                const moved = await supabase.from('unlocks').update({ unlock_key: map.newKey }).eq('user_id', row.user_id).eq('unlock_key', map.tempKey)
+                if (moved.error) throw new Error('Unlock final update failed: ' + moved.error.message)
+                existing.add(finalId)
+              }
+              existing.delete(row.user_id + '|' + map.tempKey)
+            }
+          }
+        }
+        const paymentRes = await supabase.from('payments').select('id,plan_key,title').eq('module_id', moduleId)
+        if (!paymentRes.error) {
+          const paymentRows = paymentRes.data || []
+          for (const map of keyMappings) {
+            for (const row of paymentRows.filter(item => item.plan_key === map.oldKey)) {
+              const moved = await supabase.from('payments').update({ plan_key: map.tempKey }).eq('id', row.id)
+              if (moved.error) warnings.push('Payment key: ' + moved.error.message)
+            }
+          }
+          for (const map of keyMappings) {
+            for (const row of paymentRows.filter(item => item.plan_key === map.oldKey)) {
+              let title = row.title || ''
+              if (map.kind === 'grand') title = title.replace(new RegExp('Grand Test ' + map.oldNo + '\\b'), 'Grand Test ' + map.newNo)
+              else title = title.replace(new RegExp('(Practice )?Quiz ' + map.oldNo + '\\b'), '$1Quiz ' + map.newNo)
+              const moved = await supabase.from('payments').update({ plan_key: map.newKey, title }).eq('id', row.id)
+              if (moved.error) warnings.push('Payment final key: ' + moved.error.message)
+            }
+          }
+        }
+      }
+      // 3) Upload History active row + old versions of the same file.
+      if (plan.moves.length) {
+        const historyRes = await supabase.from('upload_history').select('id,file_name,counts,status').eq('module_id', moduleId).eq('resource_type', 'questions').limit(1000)
+        if (historyRes.error) warnings.push('Upload History: ' + historyRes.error.message)
+        else {
+          const historyRows = historyRes.data || []
+          const selected = []
+          plan.moves.forEach(move => {
+            historyRows.forEach(row => {
+              const sameSet = historySetNo(row) === move.from
+              const sameFile = txt(row.file_name).toLowerCase() === txt(move.fileName).toLowerCase()
+              if ((row.status === 'active' && sameSet) || (row.status !== 'active' && sameSet && sameFile)) selected.push({ row, move })
+            })
+          })
+          for (const item of selected) {
+            const range = practiceRange(item.move.to)
+            const targetSetNo = item.row.status === 'active' ? 900 + item.move.to : item.move.to
+            const updated = await supabase.from('upload_history').update({ counts: { ...(item.row.counts || {}), GrandTest: targetSetNo, SetNo: targetSetNo, PracticeQuizzes: range[0] + '-' + range[1], RenumberedFrom: item.move.from }, updated_at: now }).eq('id', item.row.id)
+            if (updated.error) warnings.push('Upload History: ' + updated.error.message)
+          }
+          for (const item of selected.filter(item => item.row.status === 'active')) {
+            const range = practiceRange(item.move.to)
+            const updated = await supabase.from('upload_history').update({ counts: { ...(item.row.counts || {}), GrandTest: item.move.to, SetNo: item.move.to, PracticeQuizzes: range[0] + '-' + range[1], RenumberedFrom: item.move.from }, updated_at: now }).eq('id', item.row.id)
+            if (updated.error) warnings.push('Upload History final: ' + updated.error.message)
+          }
+        }
+      }
+      // 4) Question sets. Direct move when target is missing; temporary row only for swaps.
+      for (const move of plan.moves) {
+        const swap = plan.currentNos.includes(move.to)
+        const row = swap
+          ? { module_id: moduleId, set_no: 900 + move.to, title: 'Renumbering GT' + move.from + ' to GT' + move.to, file_name: move.set.file_name, questions: move.set.questions, question_count: move.set.questions.length, status: 'renumbering', updated_at: now, updated_by: user?.email || '' }
+          : { module_id: moduleId, set_no: move.to, title: 'Grand Test ' + move.to, file_name: move.set.file_name, questions: move.set.questions, question_count: move.set.questions.length, status: 'active', updated_at: now, updated_by: user?.email || '' }
+        const saved = await supabase.from('module_question_sets').upsert(row, { onConflict: 'module_id,set_no' })
+        if (saved.error) throw new Error('Grand Test move failed: ' + saved.error.message)
+      }
+      for (const move of plan.moves) {
+        if (move.set.legacy) continue
+        const removed = await supabase.from('module_question_sets').delete().eq('module_id', moduleId).eq('set_no', move.from)
+        if (removed.error) throw new Error('Old Grand Test number cleanup failed: ' + removed.error.message)
+      }
+      for (const move of plan.moves.filter(move => plan.currentNos.includes(move.to))) {
+        const saved = await supabase.from('module_question_sets').upsert({ module_id: moduleId, set_no: move.to, title: 'Grand Test ' + move.to, file_name: move.set.file_name, questions: move.set.questions, question_count: move.set.questions.length, status: 'active', updated_at: now, updated_by: user?.email || '' }, { onConflict: 'module_id,set_no' })
+        if (saved.error) throw new Error('Grand Test final move failed: ' + saved.error.message)
+        const cleaned = await supabase.from('module_question_sets').delete().eq('module_id', moduleId).eq('set_no', 900 + move.to)
+        if (cleaned.error) warnings.push('Temporary renumber row cleanup: ' + cleaned.error.message)
+      }
+      const deletedCleanup = await supabase.from('module_question_sets').delete().eq('module_id', moduleId).eq('status', 'deleted')
+      if (deletedCleanup.error) warnings.push('Deleted placeholder cleanup: ' + deletedCleanup.error.message)
+      const finalSets = plan.sets.map((set, index) => ({ ...set, set_no: plan.targets[index] }))
+      const gt1 = finalSets.find(set => set.set_no === 1)
+      if (gt1) {
+        const mirror = await supabase.from('module_questions').upsert({ module_id: moduleId, questions: gt1.questions, updated_at: now, updated_by: user?.email || '' })
+        if (mirror.error) warnings.push('Grand Test 1 mirror: ' + mirror.error.message)
+        else {
+          setBank(prev => ({ ...prev, [moduleId]: gt1.questions }))
+          setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [moduleId]: now } }))
+        }
+      } else {
+        const mirror = await supabase.from('module_questions').delete().eq('module_id', moduleId)
+        if (mirror.error) warnings.push('Grand Test 1 mirror cleanup: ' + mirror.error.message)
+      }
+      await loadAdminData()
+      const result = { moduleId, moves: plan.moves, count: plan.count, nextNo: plan.finalNextNo }
+      if (!options.quiet) {
+        const moveText = plan.moves.length ? plan.moves.map(move => 'GT' + move.from + ' → GT' + move.to).join(', ') : 'deleted placeholder cleaned'
+        setMessage('Module ' + moduleId + ' Grand Test numbers fixed successfully: ' + moveText + '. Final sequence: ' + (plan.count ? 'GT1 to GT' + plan.count + ', Practice Quiz 1 to ' + (plan.count * 5) : 'no Grand Tests') + '. Next new upload = Grand Test ' + plan.finalNextNo + '.' + (warnings.length ? ' Warning: ' + warnings.join(' | ') : ' Attempts, unlocks and Upload History also updated.'))
+        logActivity('Grand Test numbers fixed', 'Module ' + moduleId + ': ' + moveText)
+      }
+      return result
+    } catch (err) {
+      if (!options.quiet) setError('Grand Test number fix failed: ' + (err.message || err) + ' Refresh Admin and click Fix again; the fix is safe to retry.')
+      throw err
+    } finally {
+      if (!options.quiet) setRenumberBusy(false)
+    }
+  }
+  async function fixAllGrandTestNumbers() {
+    const uneven = MODULES.map(mod => ({ moduleId: mod.id, plan: grandTestNumberPlan(mod.id) })).filter(item => item.plan.uneven)
+    if (!uneven.length) { setMessage('All modules Grand Test numbers are already in sequence.'); return }
+    const summary = uneven.map(item => 'Module ' + item.moduleId + ': GT' + item.plan.currentNos.join(', GT') + ' → GT1-' + item.plan.count + ' (' + item.plan.moves.map(move => 'GT' + move.from + '→GT' + move.to).join(', ') + ')').join('\n')
+    if (!window.confirm('Fix uneven Grand Test numbers in all modules?\n\n' + summary + '\n\nQuestions will not change. Attempts, unlocks, payments and Upload History will move with each Grand Test.')) return
+    setRenumberBusy(true); setError(''); setMessage('')
+    try {
+      const results = []
+      for (const item of uneven) results.push(await fixGrandTestNumbers(item.moduleId, { skipConfirm: true, quiet: true }))
+      setMessage('All uneven Grand Test numbers fixed successfully. ' + results.map(result => 'Module ' + result.moduleId + ': GT1-' + result.count + ', next GT' + result.nextNo).join(' • ') + '.')
+      logActivity('All Grand Test numbers fixed', summary.replace(/\n/g, ' | '))
+    } catch (err) {
+      setError('Fix all Grand Test numbers failed: ' + (err.message || err) + ' Refresh Admin and click Fix again; completed modules will stay fixed.')
+    } finally {
+      setRenumberBusy(false)
+    }
   }
   function questionKeySet(moduleId, questions) {
     return new Set((questions || []).map(q => exactQuestionKey(moduleId, q)))
@@ -1302,9 +1560,9 @@ export default function App() {
     setError(''); setMessage(''); setBulkPending(null); setBulkMismatchConfirm(false)
     const parsed = await readQuestionCsv(file, { forceModuleId: moduleId })
     const errors = [...parsed.errors]
-    const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
     const fileSetNo = detectFileSetNo(file.name)
     const declaredSetNo = fileSetNo || parsed.csvSetNo || null
+    const setNo = replaceSetNo ? Number(replaceSetNo) : plannedNewSetNo(moduleId, declaredSetNo)
     const existingSameSet = declaredSetNo ? activeQuestionSets(moduleId).find(set => set.set_no === declaredSetNo) : null
     const sameNameSets = activeQuestionSets(moduleId).filter(set => normalizeFileNameKey(set.file_name) === normalizeFileNameKey(file.name))
     const sameNameBroken = sameNameSets.find(set => brokenQuestionCount(set.questions))
@@ -1325,7 +1583,7 @@ export default function App() {
     setPendingMismatchConfirm(false)
     setPending({
       type: 'questions', moduleId, fileName: parsed.fileName, detectedModule: parsed.detectedModule,
-      data: parsed.data, csvFormat: parsed.csvFormat, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap: parsed.overlap,
+      data: parsed.data, csvFormat: parsed.csvFormat, setNo, declaredSetNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap: parsed.overlap,
       counts: { Questions: parsed.data.length, GrandTest: setNo, SetNo: setNo, PracticeQuizzes: range[0] + '-' + range[1], TopicsCovered: parsed.topicsCovered },
       errors: errors.slice(0, 20), warnings: (parsed.warnings || []).slice(0, 20), legacyPracticeSetNo: parsed.legacyPracticeSetNo
     })
@@ -1470,11 +1728,9 @@ export default function App() {
         if (historyCheck.error) historyWarnings.push('Upload History check: ' + historyCheck.error.message)
         else (historyCheck.data || []).forEach(row => { activeHistoryByTarget[row.module_id + '-' + historySetNo(row)] = row })
       } else {
-        const counters = {}
+        const usedByModule = {}
         moduleIds.forEach(moduleId => {
-          const nums = latestRows.filter(row => row.module_id === moduleId).map(row => Number(row.set_no) || 0)
-          if (bank[moduleId]?.length && !nums.includes(1)) nums.push(1)
-          counters[moduleId] = Math.max(0, ...nums) + 1
+          usedByModule[moduleId] = new Set((latestActiveByModule[moduleId] || []).map(set => set.setNo))
         })
         const latestDuplicates = []
         items.forEach(item => {
@@ -1491,9 +1747,12 @@ export default function App() {
           throw new Error(latestDuplicates.length + ' duplicate file(s) found in the latest Supabase check. Remove the marked files and publish again. No existing Grand Test was overwritten.')
         }
         planned = items.map(item => {
-          const setNo = counters[item.moduleId]++
+          const declaredSetNo = item.fileSetNo || item.csvSetNo || null
+          const setNo = plannedNewSetNo(item.moduleId, declaredSetNo, [...usedByModule[item.moduleId]])
+          usedByModule[item.moduleId].add(setNo)
           if (!moduleRanges[item.moduleId]) moduleRanges[item.moduleId] = { start: setNo, end: setNo, count: 0, setNos: [] }
-          moduleRanges[item.moduleId].end = setNo
+          moduleRanges[item.moduleId].start = Math.min(moduleRanges[item.moduleId].start, setNo)
+          moduleRanges[item.moduleId].end = Math.max(moduleRanges[item.moduleId].end, setNo)
           moduleRanges[item.moduleId].count += 1
           moduleRanges[item.moduleId].setNos.push(setNo)
           return { ...item, setNo }
@@ -1582,7 +1841,7 @@ export default function App() {
       await refreshUploadHistory()
       const rangeText = mode === 'replace'
         ? Object.entries(moduleRanges).map(([moduleId, range]) => 'Module ' + moduleId + ': Grand Test ' + range.setNos.join(', ') + ' replaced (' + range.count + ')').join(' • ')
-        : Object.entries(moduleRanges).map(([moduleId, range]) => 'Module ' + moduleId + ': Grand Test ' + range.start + (range.end !== range.start ? '-' + range.end : '') + ' (' + range.count + ')').join(' • ')
+        : Object.entries(moduleRanges).map(([moduleId, range]) => 'Module ' + moduleId + ': Grand Test ' + [...range.setNos].sort((a, b) => a - b).join(', ') + ' (' + range.count + ')').join(' • ')
       setMessage(mode === 'replace'
         ? planned.length + ' Error Grand Tests replaced successfully. ' + rangeText + '. Same Grand Test numbers are retained and no new Grand Tests were created. Total ' + (planned.length * 100) + ' correct questions are now active.' + (historyWarnings.length ? ' History warning: ' + historyWarnings.join(' | ') + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated: old Error versions are marked Replaced.')
         : planned.length + ' Grand Tests published successfully. ' + rangeText + '. Total ' + (planned.length * 100) + ' questions added. Previous Grand Tests remain active and were not replaced.' + (historyWarnings.length ? ' History warning: ' + historyWarnings.join(' | ') + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated for every file.'))
@@ -1637,7 +1896,7 @@ export default function App() {
     let publishCounts = pending.counts
     const captured = captureCurrentUpload(pending.moduleId, type, pending.replaceSetNo || pending.setNo || 1)
     if (type === 'questions') {
-      publishedSetNo = pending.replaceSetNo ? Number(pending.replaceSetNo) : nextQuestionSetNo(pending.moduleId)
+      publishedSetNo = pending.replaceSetNo ? Number(pending.replaceSetNo) : plannedNewSetNo(pending.moduleId, pending.declaredSetNo)
       const range = practiceRange(publishedSetNo)
       publishCounts = { ...pending.counts, GrandTest: publishedSetNo, SetNo: publishedSetNo, PracticeQuizzes: range[0] + '-' + range[1] }
       const setRow = {
@@ -2144,17 +2403,23 @@ export default function App() {
       return count ? 'Module ' + mod.id + ': ' + count + ' Error GT' + (count === 1 ? '' : 's') : null
     }).filter(Boolean).join(' • ')
     const adminBrokenCount = adminQuestionSets.filter(set => brokenQuestionCount(set.questions) > 0).length
+    const adminGtPlan = grandTestNumberPlan(adminModule, adminQuestionSets)
+    const unevenGtPlans = MODULES.map(mod => ({ moduleId: mod.id, plan: grandTestNumberPlan(mod.id) })).filter(item => item.plan.uneven)
+    const unevenGtSummary = unevenGtPlans.map(item => 'Module ' + item.moduleId + ': GT' + item.plan.currentNos.join(', GT')).join(' • ')
     const bulkMode = bulkPending?.mode || 'new'
     const bulkItems = bulkPending?.items || []
     const bulkReadyCount = bulkItems.filter(item => !item.errors.length).length
     const bulkErrorCount = bulkItems.length - bulkReadyCount
     const bulkOtherModuleCount = bulkItems.filter(item => item.moduleId !== adminModule).length
     const bulkPlannedById = {}
-    const bulkCounters = {}
+    const bulkUsedByModule = {}
     bulkItems.forEach(item => {
       if (bulkMode === 'replace') { bulkPlannedById[item.id] = item.targetSetNo || 0; return }
-      if (!bulkCounters[item.moduleId]) bulkCounters[item.moduleId] = nextQuestionSetNo(item.moduleId)
-      bulkPlannedById[item.id] = bulkCounters[item.moduleId]++
+      if (!bulkUsedByModule[item.moduleId]) bulkUsedByModule[item.moduleId] = new Set(activeQuestionSets(item.moduleId).map(set => set.set_no))
+      const declaredSetNo = item.fileSetNo || item.csvSetNo || null
+      const plannedSetNo = plannedNewSetNo(item.moduleId, declaredSetNo, [...bulkUsedByModule[item.moduleId]])
+      bulkUsedByModule[item.moduleId].add(plannedSetNo)
+      bulkPlannedById[item.id] = plannedSetNo
     })
     const bulkModuleSummary = bulkMode === 'replace'
       ? Object.entries(bulkItems.reduce((acc, item) => {
@@ -2163,12 +2428,10 @@ export default function App() {
         return acc
       }, {})).map(([moduleId, setNos]) => 'Module ' + moduleId + ': ' + setNos.length + ' file' + (setNos.length === 1 ? '' : 's') + ' → Replace GT ' + setNos.join(', ')).join(' • ')
       : Object.entries(bulkItems.reduce((acc, item) => {
-        acc[item.moduleId] = (acc[item.moduleId] || 0) + 1
+        if (!acc[item.moduleId]) acc[item.moduleId] = []
+        acc[item.moduleId].push(bulkPlannedById[item.id])
         return acc
-      }, {})).map(([moduleId, count]) => {
-        const start = nextQuestionSetNo(Number(moduleId))
-        return 'Module ' + moduleId + ': ' + count + ' file' + (count === 1 ? '' : 's') + ' → Grand Test ' + start + (count > 1 ? ' to ' + (start + count - 1) : '')
-      }).join(' • ')
+      }, {})).map(([moduleId, setNos]) => 'Module ' + moduleId + ': ' + setNos.length + ' file' + (setNos.length === 1 ? '' : 's') + ' → Grand Test ' + [...setNos].sort((a, b) => a - b).join(', ')).join(' • ')
     const bulkProgressPercent = bulkProgress?.total ? Math.round(bulkProgress.done / bulkProgress.total * 100) : 0
     const bulkProgressSection = bulkBusy && bulkProgress ? (
       <div className="bulk-progress" role="status" aria-live="polite">
@@ -2212,7 +2475,7 @@ export default function App() {
               <div className="card bulk-upload-entry">
                 <h3>1. Grand Test CSV Sets (100Qs Each) - Bulk Replace / Bulk New</h3>
                 {brokenGrandSets.length ? <div className="error bulk-error-summary"><strong>Current Error Grand Tests: {brokenGrandSets.length} GTs</strong> • {brokenQuestionTotal} questions were read incorrectly.<br />{brokenModuleSummary}<br />Veetini <strong>new upload cheyyaku</strong>. Same original CSVs ni <strong>Bulk Replace Error GTs</strong> lo select cheyyi. Same Module + same GT number replace avutundi, new GT create avvadu.</div> : <div className="success">No Error Grand Tests are pending now. Kotta question sets kosam Bulk New Upload use cheyyi.</div>}
-                <p className="muted"><strong>Current Module {adminModule}: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions{adminBrokenCount ? ' • ' + adminBrokenCount + ' Error GT' + (adminBrokenCount === 1 ? '' : 's') : ''}</strong><br />Next <strong>new</strong> upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}.</p>
+                <p className="muted"><strong>Current Module {adminModule}: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions{adminBrokenCount ? ' • ' + adminBrokenCount + ' Error GT' + (adminBrokenCount === 1 ? '' : 's') : ''}</strong><br />Next <strong>new</strong> upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}.{adminGtPlan.uneven && <><br /><strong>⚠️ GT numbers uneven unnayi: GT{adminGtPlan.currentNos.join(', GT')}. Mundhu kindha Grand Test Sets card lo Fix GT Numbers click cheyyi.</strong></>}</p>
                 <div className="bulk-mode-grid">
                   <div className="bulk-mode-box replace">
                     <h4>A. Bulk Replace Error GTs</h4>
@@ -2296,6 +2559,16 @@ export default function App() {
             <div className="card" style={{ marginTop: 16 }}>
               <div className="row spread"><h3>🏆 Module {adminModule} Grand Test Sets ({adminQuestionSets.length} / 5+)</h3><span className="count-badge">All modules total: {totalGrandSets} Grand Tests{brokenGrandSets.length ? ' • ' + brokenGrandSets.length + ' Error' : ' • No Error GTs'}</span></div>
               <p className="muted">Every set is separate. Replace or Delete applies only to that set. Uploading a new CSV creates the next Grand Test. Error sets ni <strong>Bulk Replace Error GTs</strong> tho anni modules okesari fix cheyyochu.</p>
+              {adminGtPlan.uneven ? <div className="warning-box gt-number-warning">
+                <strong>⚠️ Module {adminModule} GT numbers uneven unnayi: GT{adminGtPlan.currentNos.join(', GT')}</strong><br />
+                Missing: GT{adminGtPlan.missingNos.join(', GT')}. Fix chesthe {adminGtPlan.moves.map(move => 'GT' + move.from + ' → GT' + move.to + ' (' + (move.fileName || 'Questions CSV') + ')').join(', ')}. Final sequence <strong>GT1-{adminGtPlan.count}</strong>, Practice Quiz 1-{adminGtPlan.count * 5}. Next new upload <strong>Grand Test {adminGtPlan.finalNextNo}</strong>.<br />
+                Questions change avvavu. Attempts, unlocks, payments mariyu Upload History kuda correct GT / Practice Quiz numbers ki move avutayi.
+                {unevenGtPlans.length > 1 && <><br />Uneven modules: {unevenGtSummary}</>}
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button className="btn primary" disabled={renumberBusy || bulkBusy || historyBusy} onClick={() => fixGrandTestNumbers(adminModule).catch(() => {})}>{renumberBusy ? 'Fixing GT Numbers...' : '🔢 Fix Module ' + adminModule + ' GT Numbers'}</button>
+                  {unevenGtPlans.length > 1 && <button className="btn indigo" disabled={renumberBusy || bulkBusy || historyBusy} onClick={fixAllGrandTestNumbers}>Fix All Uneven Modules ({unevenGtPlans.length})</button>}
+                </div>
+              </div> : adminQuestionSets.length ? <div className="success" style={{ marginBottom: 14 }}>✅ GT numbers sequence correct: GT1-{adminQuestionSets.length}. Next new upload = Grand Test {adminNextSetNo}.</div> : null}
               {adminQuestionSets.length ? <div className="grid">{adminQuestionSets.map(set => {
                 const target = activeUploadFor(adminModule, 'questions', uploadHistory, set.set_no)
                 const range = practiceRange(set.set_no)

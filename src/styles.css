@@ -525,3 +525,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media(max-width:640px){ .bulk-table{min-width:980px} }
 
 .bulk-file-warnings{margin-top:8px;padding:8px 10px;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:10px;font-size:12px;line-height:1.45;text-align:left}
+
+
+/* V8.7.3 uneven Grand Test number fix */
+.gt-number-warning{margin:14px 0;line-height:1.65;border:2px solid #f59e0b;background:linear-gradient(180deg,#fffbeb,#fff7ed)}
+.gt-number-warning .row{gap:10px;flex-wrap:wrap}
