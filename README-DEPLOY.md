@@ -1,3 +1,86 @@
+# Pro-NITTT V8.7.1 - Bulk Replace Error Grand Tests
+
+Baby, V8.7 Bulk Upload kottha GTs kosam. Ipudu Error / Update Pending unna existing GTs kosam separate **Bulk Replace Error GTs** kuda vachindi.
+
+## Current Error GT status Admin lo ela kanipistundi
+- Admin > Upload Content top card lo **Current Error Grand Tests: X GTs** ani total kanipistundi.
+- Module-wise count kuda kanipistundi. Example: Module 1: 6 Error GTs • Module 2: 6 Error GTs ...
+- Prathi GT card meeda **Error** leda **Active** status pill kanipistundi.
+- Error GTs unte warning clear ga cheptundi: **Veetini new upload cheyyaku. Bulk Replace Error GTs use cheyyi.**
+
+## Bulk Replace ela use cheyyali
+1. Admin > Upload Content ki vellu.
+2. **A. Bulk Replace Error GTs** lo original CSVs anni okesari select cheyyi. 48 files aina Ctrl+A tho select cheyyochu.
+3. File names `M1_Set1_Questions.csv`, `M1_Set2_Questions.csv` ... `M8_Set6_Questions.csv` laga undali. Module + Set number file name nundi, CSV `ModuleNo` + `SetNo` columns nundi cross-check chestundi. File name Set number ki CSV SetNo match avvakapothe block chestundi.
+4. Bulk Preview lo prathi file ki Module, Replace Grand Test number, Current: Error, incorrect questions count, Ready/Error status check cheyyi.
+5. Vere modules files unte confirmation checkbox tick cheyyi.
+6. Anni Ready unte **Replace All 48 Error Grand Tests** click cheyyi.
+7. Same Module + same GT number replace avutundi. **New GT create avvadu.** GT1 GT1 gaane untundi, GT6 GT6 gaane untundi.
+8. Old Error version Upload History lo **Replaced** ga save avutundi. New correct version **Active** ga save avutundi.
+
+## Safety checks
+- Bulk Replace only existing Error GTs ni matrame replace chestundi.
+- Already correct Active GT file select cheste Error chupinchi block chestundi.
+- Existing GT lekapothe block chestundi. Kotta GT kosam Bulk New use cheyyali.
+- Same Module + same GT ki rendu files select cheste duplicate error vastundi.
+- File name lo Set number lekapothe CSV `SetNo` column use chestundi. File name Set ki CSV SetNo ki mismatch unte block chestundi.
+- 99 questions, wrong module, invalid options/answer unna file Replace All mundu block avutundi.
+- Replace chese mundu Supabase lo latest Error status malli check chestundi.
+- Madhyalo error vaste already replaced files remove ayyi, migilina files Bulk Preview lone untayi.
+
+## Bulk New gurinchi
+- **B. Bulk New Grand Tests** kotta question sets kosam matrame.
+- Error GT file ni Bulk New lo select cheste app block chesi Bulk Replace use cheyyamani cheptundi.
+- Single new CSV select cheste old single-file Preview with first 3 questions work avutundi.
+- Single Error CSV ni kuda Bulk Replace lo select chesi replace cheyyochu.
+- Replace This Set kuda old lage okka GT kosam work avutundi. Wrong Set file select cheste block chestundi.
+
+## Deployment
+- **No new Supabase SQL is required for V8.7.1.** Existing multi Grand Test table ne use chestundi.
+- Changed-files zip lo unna files GitHub lo replace cheyyi: `package.json`, `README-DEPLOY.md`, `src/App.jsx`, `src/styles.css`.
+- Vercel deploy ayyaka Admin > Upload Content open chesi Current Error GT count check cheyyi.
+- Mundhu 2-3 original CSVs tho Bulk Replace Preview mapping check cheyyi. Correct ga unte 48 files anni select chesi Replace All cheyyi.
+
+---
+
+# Pro-NITTT V8.7 - Bulk Grand Test CSV Upload
+
+Baby, ippudu Admin lo Grand Test CSVs okkokkati ga upload cheyyalsina pani ledu.
+
+## Ee update lo emi vachindi
+- Admin > Upload Content > **Add Grand Test CSV Sets (100Qs Each) - Bulk Upload** lo okesari enni CSV files aina select cheyyochu.
+- 48 GT files aina okesari select cheyyochu. File picker lo Ctrl+A tho folder lo unna anni CSVs select cheyyochu.
+- Okka module files aina, leda anni 8 modules files kalipi aina select cheyyochu.
+- Module ni CSV `Module` column leda file name `M1`, `M2` ... `M8` batti auto-detect chestundi.
+- Module detect avvakapothe Admin lo select chesina module use chestundi.
+- Files module wise, tarvatha file name natural order lo sort avutayi. Example Set2 tarvatha Set10 vastundi, Set1, Set10, Set2 order lo kadu.
+- Bulk Preview lo prathi file ki Module, Planned Grand Test number, Practice Quiz range, questions count, topics, Ready/Error status kanipistundi.
+- Error unna file ni Remove cheyyochu. Duplicate file, already publish ayina GT, 99 questions unna file, wrong module column unna file Publish All mundu block avutundi.
+- Anni files Ready ayyaka **Publish All** okka click tho anni separate Grand Tests create avutayi.
+- Publish chese mundu Supabase lo latest GT numbers malli check chestundi. Andhuke already unna GT overwrite avvadu, next numbers nundi start avutundi.
+- 48 files publish chesetappudu progress bar kanipistundi. Safety kosam 4 GTs choppuna chunks lo publish chestundi.
+- Madhyalo error vaste already publish ayina files remove ayyi, migilina files Bulk Preview lone untayi. Error fix chesi migilina files matrame publish cheyyochu.
+- Prathi file ki Upload History kuda separate ga save avutundi.
+- Okka file matrame select cheste old single-file Preview with first 3 questions kuda same ga work avutundi.
+- Replace This Set kuda old lage okka file tho work avutundi.
+
+## Ela use cheyyali
+1. Admin > Upload Content ki vellu.
+2. **Select Grand Test CSV File(s)** click cheyyi.
+3. 48 CSV files anni select cheyyi.
+4. Bulk Preview lo Module, file name, Planned Grand Test numbers check cheyyi.
+5. Vere modules files kuda unte warning checkbox tick cheyyi.
+6. Anni Ready unte **Publish All 48 Grand Tests** click cheyyi.
+7. Progress complete ayye varaku page close cheyyaku.
+
+## Important
+- Prathi CSV lo exactly 100 valid questions undali.
+- File names `M1_Set1_Questions.csv`, `M1_Set2_Questions.csv` laga unte order correct ga vastundi.
+- CSV Module column mariyu file name module rendu veru ga unte file Error ga chupistundi. Mundu correct cheyyali.
+- No new Supabase SQL is required for V8.7. Existing multi Grand Test table ne use chestundi.
+
+---
+
 # Pro-NITTT V8.5 - Question CSV Column Fix
 
 ## Baby, problem enti?

@@ -109,6 +109,7 @@ function questionColumnMap(row) {
   const map = {
     id: findHeaderIndex(headers, ['questionid', 'qid', 'id', 'sno', 'serialno', 'questionno', 'qno']),
     module: findHeaderIndex(headers, ['module', 'moduleno', 'moduleid', 'modulecode']),
+    setNo: findHeaderIndex(headers, ['setno', 'setnumber', 'grandtestno', 'grandtestnumber', 'gtno', 'testno', 'set']),
     unit: findHeaderIndex(headers, ['unit', 'unitname', 'unitno', 'unitnumber', 'unitcode']),
     topic: findHeaderIndex(headers, ['topic', 'topicname', 'subtopic', 'concept']),
     question: findHeaderIndex(headers, ['question', 'questionen', 'questiontext', 'questionstatement', 'mcq', 'qtext', 'ques', 'q']),
@@ -140,7 +141,7 @@ function detectQuestionColumns(rows) {
     if (question.length >= 10 && !isQuestionIdText(question) && options.every(Boolean)) {
       return {
         map: {
-          id: questionIndex > 0 ? 0 : -1, module: -1, unit: -1,
+          id: questionIndex > 0 ? 0 : -1, module: -1, setNo: -1, unit: -1,
           topic: questionIndex === 0 ? 7 : questionIndex === 1 ? 8 : questionIndex - 1,
           question: questionIndex, optionA: answerIndex - 4, optionB: answerIndex - 3,
           optionC: answerIndex - 2, optionD: answerIndex - 1, answer: answerIndex,
@@ -150,7 +151,7 @@ function detectQuestionColumns(rows) {
       }
     }
   }
-  return { map: { id: -1, module: -1, unit: -1, topic: 7, question: 0, optionA: 1, optionB: 2, optionC: 3, optionD: 4, answer: 5, explanation: 6 }, headerIndex: -1, label: 'Simple Question CSV' }
+  return { map: { id: -1, module: -1, setNo: -1, unit: -1, topic: 7, question: 0, optionA: 1, optionB: 2, optionC: 3, optionD: 4, answer: 5, explanation: 6 }, headerIndex: -1, label: 'Simple Question CSV' }
 }
 function formatUnitLabel(v) {
   const t = txt(v)
@@ -174,6 +175,10 @@ function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 
 const RESOURCE_LABELS = { questions: 'Quiz Questions CSV', resources: 'Resources Excel', podcast: 'Podcast Audio' }
 function detectFileModule(fileName) {
   const match = String(fileName || '').match(/(?:^|[_\-\s.])(?:module|mod|m)[\s_-]*([1-8])(?=$|[_\-\s.]|[A-Za-z])/i)
+  return match ? Number(match[1]) : null
+}
+function detectFileSetNo(fileName) {
+  const match = String(fileName || '').match(/(?:^|[_\-\s.])(?:grand[\s_-]*test|set|gt|test)[\s_-]*0*(\d{1,3})(?=$|[_\-\s.]|[A-Za-z])/i)
   return match ? Number(match[1]) : null
 }
 function resourceCounts(data) {
@@ -334,6 +339,10 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [historyBusy, setHistoryBusy] = useState(false)
   const [pendingMismatchConfirm, setPendingMismatchConfirm] = useState(false)
+  const [bulkPending, setBulkPending] = useState(null)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkProgress, setBulkProgress] = useState(null)
+  const [bulkMismatchConfirm, setBulkMismatchConfirm] = useState(false)
   const [podcastMismatchConfirm, setPodcastMismatchConfirm] = useState(false)
   const [leaderboard, setLeaderboard] = useState([])
   const [weakAttempts, setWeakAttempts] = useState([])
@@ -551,6 +560,61 @@ export default function App() {
         .sort((a, b) => Number(a.set_no) - Number(b.set_no))
       return { ...prev, [row.module_id]: rows }
     })
+  }
+  function mergeQuestionSetRows(rows) {
+    setQuestionSets(prev => {
+      const next = { ...prev }
+      ;(rows || []).forEach(row => {
+        const current = [...(next[row.module_id] || [])].filter(x => Number(x.set_no) !== Number(row.set_no))
+        current.push(row)
+        current.sort((a, b) => Number(a.set_no) - Number(b.set_no))
+        next[row.module_id] = current
+      })
+      return next
+    })
+  }
+  function questionKeySet(moduleId, questions) {
+    return new Set((questions || []).map(q => exactQuestionKey(moduleId, q)))
+  }
+  function commonKeyCount(first, second) {
+    let common = 0
+    const small = first.size <= second.size ? first : second
+    const large = small === first ? second : first
+    small.forEach(key => { if (large.has(key)) common++ })
+    return common
+  }
+  function withBulkDuplicateErrors(items) {
+    const next = (items || []).map(item => ({ ...item, errors: [...(item.baseErrors || item.errors || [])] }))
+    const seenNames = new Set()
+    const seenTargets = new Set()
+    next.forEach(item => {
+      const nameKey = item.fileName.toLowerCase()
+      if (seenNames.has(nameKey)) item.errors.push('Same file name selected more than once: ' + item.fileName + '. Keep only one copy.')
+      else seenNames.add(nameKey)
+      if (item.targetSetNo) {
+        const targetKey = item.moduleId + '-' + item.targetSetNo
+        if (seenTargets.has(targetKey)) item.errors.push('Module ' + item.moduleId + ' Grand Test ' + item.targetSetNo + ' is selected more than once for Bulk Replace. Keep only one CSV for this Grand Test.')
+        else seenTargets.add(targetKey)
+      }
+    })
+    for (let i = 0; i < next.length; i++) {
+      for (let j = i + 1; j < next.length; j++) {
+        if (next[i].moduleId !== next[j].moduleId) continue
+        const common = commonKeyCount(next[i].keySet, next[j].keySet)
+        if (common >= 90) next[j].errors.push('This CSV has ' + common + ' questions already present in selected file ' + next[i].fileName + '. Remove one duplicate file.')
+      }
+    }
+    next.forEach(item => { item.errors = item.errors.slice(0, 20) })
+    return next
+  }
+  function removeBulkItem(id) {
+    if (bulkBusy) return
+    setBulkPending(prev => {
+      if (!prev) return null
+      const items = withBulkDuplicateErrors(prev.items.filter(item => item.id !== id))
+      return items.length ? { ...prev, items } : null
+    })
+    setBulkMismatchConfirm(false)
   }
   function currentSnapshot(moduleId, type, setNo = 1) {
     if (type === 'questions') return activeQuestionSets(moduleId).find(row => row.set_no === Number(setNo))?.questions || null
@@ -1137,17 +1201,58 @@ export default function App() {
   function changePodcastRate(rate) { setPodcastRate(rate); if (audioRef.current) audioRef.current.playbackRate = rate }
   function restartPodcast() { if (audioRef.current) { audioRef.current.currentTime = 0; setPodcastPos(0); save(podcastPositionKey(selectedModule.id), 0); audioRef.current.play() } }
 
-  async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false, replaceSetNo = null) {
-    setError(''); setMessage('')
+  async function readQuestionCsv(file, options = {}) {
+    const fallbackModuleId = options.fallbackModuleId || adminModule
+    const forceModuleId = options.forceModuleId || null
     const rows = parseCSV(await file.text())
     const detected = detectQuestionColumns(rows)
     const errors = []; const questions = []; const seen = new Map()
+    const detectedModule = detectFileModule(file.name)
+    const fileSetNo = detectFileSetNo(file.name)
+    let csvModule = null
+    let csvSetNo = null
+    let moduleId = forceModuleId || detectedModule || fallbackModuleId
     if (!detected.map) {
       errors.push('CSV header not recognized. Detected columns: ' + (detected.headers || []).join(', ') + '. Required columns: Question, Option_A, Option_B, Option_C, Option_D, Answer. Question_ID, Module, Unit and Topic columns are also supported.')
     } else {
       const map = detected.map
       const start = detected.headerIndex + 1
-      let moduleMismatch = 0; let csvModule = null
+      const moduleCounts = {}
+      if (map.module >= 0) {
+        rows.slice(start).forEach(r => {
+          const match = txt(r[map.module]).match(/(?:^|\D)([1-8])(?:\D|$)/)
+          if (match) moduleCounts[Number(match[1])] = (moduleCounts[Number(match[1])] || 0) + 1
+        })
+      }
+      const csvModules = Object.entries(moduleCounts)
+        .map(([id, count]) => ({ id: Number(id), count }))
+        .sort((a, b) => b.count - a.count || a.id - b.id)
+      csvModule = csvModules[0]?.id || null
+      moduleId = forceModuleId || csvModule || detectedModule || fallbackModuleId
+      if (!forceModuleId && csvModule && detectedModule && csvModule !== detectedModule) {
+        errors.push('File name looks like Module ' + detectedModule + ', but CSV Module column shows Module ' + csvModule + '. Correct the file name or CSV Module column before bulk publishing.')
+      }
+      if (csvModules.length > 1) {
+        errors.push('CSV Module column contains more than one module (' + csvModules.map(x => 'Module ' + x.id + ': ' + x.count + ' rows').join(', ') + '). One CSV must contain only one module.')
+      }
+      const setCounts = {}
+      if (map.setNo >= 0) {
+        rows.slice(start).forEach(r => {
+          const match = txt(r[map.setNo]).match(/\d+/)
+          if (match) setCounts[Number(match[0])] = (setCounts[Number(match[0])] || 0) + 1
+        })
+      }
+      const csvSets = Object.entries(setCounts)
+        .map(([id, count]) => ({ id: Number(id), count }))
+        .sort((a, b) => b.count - a.count || a.id - b.id)
+      csvSetNo = csvSets[0]?.id || null
+      if (csvSets.length > 1) {
+        errors.push('CSV SetNo column contains more than one Grand Test set (' + csvSets.map(x => 'Set ' + x.id + ': ' + x.count + ' rows').join(', ') + '). One CSV must contain only one Grand Test set.')
+      }
+      if (fileSetNo && csvSetNo && fileSetNo !== csvSetNo) {
+        errors.push('File name shows Set ' + fileSetNo + ', but CSV SetNo column shows Set ' + csvSetNo + '. Correct the file name or CSV SetNo column before publishing.')
+      }
+      let moduleMismatch = 0
       rows.slice(start).forEach((r, idx) => {
         const rowNo = idx + start + 1
         const cell = index => index >= 0 ? txt(r[index]) : ''
@@ -1159,10 +1264,7 @@ export default function App() {
           explanation: cell(map.explanation), topic: cell(map.topic) || formatUnitLabel(unit), unit
         }
         const moduleMatch = cell(map.module).match(/(?:^|\D)([1-8])(?:\D|$)/)
-        if (moduleMatch) {
-          csvModule = Number(moduleMatch[1])
-          if (csvModule !== moduleId) moduleMismatch++
-        }
+        if (moduleMatch && Number(moduleMatch[1]) !== moduleId) moduleMismatch++
         if (!isValidQuestion(q)) errors.push('Row ' + rowNo + ': actual question, 4 options and answer A-D are required. Check the Question, Option_A-D and Answer columns.')
         else if (new Set(options.map(o => o.toLowerCase())).size !== 4) errors.push('Row ' + rowNo + ': duplicate options found. All 4 options must be different.')
         else {
@@ -1171,30 +1273,309 @@ export default function App() {
           else { seen.set(key, rowNo); questions.push(q) }
         }
       })
-      if (moduleMismatch) errors.push('CSV Module column shows Module ' + csvModule + ' in ' + moduleMismatch + ' rows, but Module ' + moduleId + ' is selected. Select the correct module before publishing.')
+      if (moduleMismatch && forceModuleId) errors.push('CSV Module column shows Module ' + csvModule + ' in ' + moduleMismatch + ' rows, but Module ' + moduleId + ' is selected. Select the correct module before publishing.')
     }
     if (questions.length !== 100) errors.push('Exactly 100 valid questions required for one Grand Test. Found ' + questions.length + '. Each CSV must be one complete 100Qs set covering all module topics.')
-    const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
-    const newKeys = new Set(questions.map(q => exactQuestionKey(moduleId, q)))
-    const overlaps = activeQuestionSets(moduleId).map(set => ({
+    const newKeys = questionKeySet(moduleId, questions)
+    const overlaps = options.skipOverlap ? [] : activeQuestionSets(moduleId).map(set => ({
       setNo: set.set_no,
-      common: set.questions.filter(q => newKeys.has(exactQuestionKey(moduleId, q))).length
+      common: commonKeyCount(newKeys, questionKeySet(moduleId, set.questions))
     })).sort((a, b) => b.common - a.common)
     const overlap = overlaps[0] || { setNo: 0, common: 0 }
-    if (overlap.common >= 90 && overlap.setNo !== setNo) errors.push('This CSV has ' + overlap.common + ' questions already present in Grand Test ' + overlap.setNo + '. A duplicate Grand Test cannot be created. Please upload a new 100-question set.')
     const topicsCovered = new Set(questions.map((q, i) => q.topic || questionTopic(q, moduleId, i))).size
+    return {
+      moduleId, fileName: file.name, fileSize: file.size, detectedModule, csvModule, fileSetNo, csvSetNo,
+      data: questions, csvFormat: detected.label, overlap, overlaps, topicsCovered,
+      errors: errors.slice(0, 20)
+    }
+  }
+  async function parseQuestionsFile(file, moduleId = adminModule, openPreview = false, replaceSetNo = null) {
+    setError(''); setMessage(''); setBulkPending(null); setBulkMismatchConfirm(false)
+    const parsed = await readQuestionCsv(file, { forceModuleId: moduleId })
+    const errors = [...parsed.errors]
+    const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
+    const fileSetNo = detectFileSetNo(file.name)
+    const declaredSetNo = fileSetNo || parsed.csvSetNo || null
+    const existingSameSet = declaredSetNo ? activeQuestionSets(moduleId).find(set => set.set_no === declaredSetNo) : null
+    if (replaceSetNo && declaredSetNo && declaredSetNo !== Number(replaceSetNo)) errors.push('This CSV shows Set ' + declaredSetNo + ', but you are replacing Grand Test ' + replaceSetNo + '. Select the correct CSV for Grand Test ' + replaceSetNo + '.')
+    if (!replaceSetNo && existingSameSet) {
+      const existingBroken = brokenQuestionCount(existingSameSet.questions)
+      errors.push(existingBroken
+        ? 'This CSV matches existing Module ' + moduleId + ' Grand Test ' + declaredSetNo + ', which is in Error status. Do not upload it as a new Grand Test. Use Replace This Set on that Grand Test, or use Bulk Replace Error GTs for many files.'
+        : 'This CSV matches existing Module ' + moduleId + ' Grand Test ' + declaredSetNo + '. For a new Grand Test, use the next set number in the file name and CSV SetNo column, for example M' + moduleId + '_Set' + nextQuestionSetNo(moduleId) + '_Questions.csv.')
+    }
+    if (parsed.overlap.common >= 90 && parsed.overlap.setNo !== setNo) errors.push('This CSV has ' + parsed.overlap.common + ' questions already present in Grand Test ' + parsed.overlap.setNo + '. A duplicate Grand Test cannot be created. Please upload a new 100-question set.')
     const range = practiceRange(setNo)
     setPendingMismatchConfirm(false)
     setPending({
-      type: 'questions', moduleId, fileName: file.name, detectedModule: detectFileModule(file.name),
-      data: questions, csvFormat: detected.label, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap,
-      counts: { Questions: questions.length, GrandTest: setNo, SetNo: setNo, PracticeQuizzes: range[0] + '-' + range[1], TopicsCovered: topicsCovered },
+      type: 'questions', moduleId, fileName: parsed.fileName, detectedModule: parsed.detectedModule,
+      data: parsed.data, csvFormat: parsed.csvFormat, setNo, replaceSetNo: replaceSetNo ? Number(replaceSetNo) : null, overlap: parsed.overlap,
+      counts: { Questions: parsed.data.length, GrandTest: setNo, SetNo: setNo, PracticeQuizzes: range[0] + '-' + range[1], TopicsCovered: parsed.topicsCovered },
       errors: errors.slice(0, 20)
     })
     if (openPreview) setAdminTab('Upload Content')
   }
+  async function parseBulkQuestionFiles(fileList, fallbackModuleId = adminModule, mode = 'new') {
+    const files = Array.from(fileList || [])
+      .filter(file => /\.csv$/i.test(file.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+    if (!files.length) { setError('Please select one or more Grand Test CSV files.'); return }
+    setError(''); setMessage(''); setPending(null); setPendingMismatchConfirm(false); setBulkMismatchConfirm(false); setBulkBusy(true)
+    const items = []
+    const existingByModule = {}
+    const existingSetsFor = moduleId => {
+      if (!existingByModule[moduleId]) {
+        existingByModule[moduleId] = activeQuestionSets(moduleId).map(set => ({ setNo: set.set_no, fileName: set.file_name || '', broken: brokenQuestionCount(set.questions), questionCount: set.questions.length, keySet: questionKeySet(moduleId, set.questions) }))
+      }
+      return existingByModule[moduleId]
+    }
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i]
+        setBulkProgress({ done: i, total: files.length, text: 'Reading and checking ' + (i + 1) + ' of ' + files.length + ': ' + file.name })
+        const parsed = await readQuestionCsv(file, { fallbackModuleId, skipOverlap: true })
+        const baseErrors = [...parsed.errors]
+        const keySet = questionKeySet(parsed.moduleId, parsed.data)
+        const overlaps = existingSetsFor(parsed.moduleId)
+          .map(set => ({ setNo: set.setNo, common: commonKeyCount(keySet, set.keySet) }))
+          .sort((a, b) => b.common - a.common)
+        const overlap = overlaps[0] || { setNo: 0, common: 0 }
+        const fileSetNo = detectFileSetNo(file.name)
+        const existingSets = existingSetsFor(parsed.moduleId)
+        let targetSetNo = null
+        let currentBroken = 0
+        let currentFileName = ''
+        const declaredSetNo = fileSetNo || parsed.csvSetNo || null
+        if (mode === 'replace') {
+          targetSetNo = declaredSetNo
+          if (!targetSetNo) {
+            const sameName = existingSets.filter(set => txt(set.fileName).toLowerCase() === file.name.toLowerCase())
+            if (sameName.length === 1) targetSetNo = sameName[0].setNo
+          }
+          if (!targetSetNo) baseErrors.push('Grand Test number is missing in the file name and CSV SetNo column. Rename it like M' + parsed.moduleId + '_Set1_Questions.csv so Bulk Replace can match the existing Error Grand Test.')
+          const target = targetSetNo ? existingSets.find(set => set.setNo === targetSetNo) : null
+          if (targetSetNo && !target) baseErrors.push('Module ' + parsed.moduleId + ' Grand Test ' + targetSetNo + ' is not present now. Bulk Replace works only for existing Error Grand Tests. Check the Set number in the file name, or use Bulk New Upload for a new Grand Test.')
+          if (target) {
+            currentBroken = target.broken
+            currentFileName = target.fileName || ''
+            if (!target.broken) baseErrors.push('Module ' + parsed.moduleId + ' Grand Test ' + targetSetNo + ' is already correct and active, not in Error status. Remove this file from Bulk Replace. Use Replace This Set only if you intentionally want to change that one Grand Test.')
+          }
+          const otherOverlap = overlaps.find(set => set.setNo !== targetSetNo && set.common >= 90)
+          if (otherOverlap) baseErrors.push('This CSV has ' + otherOverlap.common + ' questions already present in Module ' + parsed.moduleId + ' Grand Test ' + otherOverlap.setNo + '. It cannot replace Grand Test ' + (targetSetNo || '?') + '. Remove this file or select the correct CSV.')
+        } else {
+          const existingSameSet = declaredSetNo ? existingSets.find(set => set.setNo === declaredSetNo) : null
+          if (existingSameSet && existingSameSet.broken) baseErrors.push('This CSV matches existing Module ' + parsed.moduleId + ' Grand Test ' + declaredSetNo + ', which is in Error status. Bulk New Upload would create a new Grand Test and leave the Error Grand Test unchanged. Use Bulk Replace Error GTs for this file.')
+          else if (existingSameSet) baseErrors.push('This CSV matches existing Module ' + parsed.moduleId + ' Grand Test ' + declaredSetNo + '. For Bulk New Upload, use the next set numbers in file names and CSV SetNo columns so old and new Grand Tests do not get mixed.')
+          else if (overlap.common >= 90) baseErrors.push('This CSV has ' + overlap.common + ' questions already present in Module ' + parsed.moduleId + ' Grand Test ' + overlap.setNo + '. Remove this duplicate file from bulk upload.')
+        }
+        items.push({ ...parsed, id: Date.now() + '-' + i + '-' + file.name, mode, fileSetNo, targetSetNo, currentBroken, currentFileName, overlap, overlaps, baseErrors: baseErrors.slice(0, 20), errors: baseErrors.slice(0, 20), keySet })
+      }
+      items.sort((a, b) => a.moduleId - b.moduleId || (mode === 'replace' ? (a.targetSetNo || 999) - (b.targetSetNo || 999) : 0) || a.fileName.localeCompare(b.fileName, undefined, { numeric: true, sensitivity: 'base' }))
+      const checkedItems = withBulkDuplicateErrors(items)
+      setBulkPending({ fallbackModuleId, mode, items: checkedItems, createdAt: new Date().toISOString() })
+      const ready = checkedItems.filter(item => !item.errors.length).length
+      setMessage(checkedItems.length + ' Grand Test CSV files checked for ' + (mode === 'replace' ? 'Bulk Replace Error GTs' : 'Bulk New Upload') + '. ' + ready + ' ready' + (ready < checkedItems.length ? ', ' + (checkedItems.length - ready) + ' with errors. Fix or remove error files before ' + (mode === 'replace' ? 'replacing.' : 'publishing.') : mode === 'replace' ? '. Check the Module + Grand Test mapping and Replace All. Same GT numbers will remain; no new Grand Tests will be created.' : '. Check planned Grand Test numbers and publish all.'))
+    } catch (err) {
+      setError('Could not read bulk CSV files: ' + (err.message || err))
+    }
+    setBulkProgress(null); setBulkBusy(false)
+  }
+  async function publishBulkPending() {
+    if (!bulkPending || bulkBusy) return
+    const items = bulkPending.items || []
+    const mode = bulkPending.mode || 'new'
+    if (!items.length || items.some(item => item.errors.length)) { setError(mode === 'replace' ? 'Bulk Replace cannot start. Fix or remove every file with an error first.' : 'Bulk publish cannot start. Fix or remove every file with an error first.'); return }
+    const otherModuleFiles = items.filter(item => item.moduleId !== bulkPending.fallbackModuleId)
+    if (otherModuleFiles.length && !bulkMismatchConfirm) { setError('Warning: ' + otherModuleFiles.length + ' files belong to other modules. Tick the confirmation checkbox in Bulk Preview only if each file should ' + (mode === 'replace' ? 'replace the Grand Test shown for its own module.' : 'be published to the module shown beside it.')); return }
+    if (!supabase) { setError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.'); return }
+    setBulkBusy(true); setError(''); setMessage('')
+    const publishedIds = new Set()
+    const historyWarnings = []
+    const moduleRanges = {}
+    try {
+      const moduleIds = Array.from(new Set(items.map(item => item.moduleId)))
+      setBulkProgress({ done: 0, total: items.length, text: mode === 'replace' ? 'Checking latest Error Grand Tests in Supabase...' : 'Checking latest Grand Test numbers in Supabase...' })
+      const latest = await supabase.from('module_question_sets').select('module_id,set_no,title,file_name,questions,question_count,status,created_at,updated_at').in('module_id', moduleIds)
+      if (latest.error) throw new Error('Supabase check failed: ' + latest.error.message + ' Please run supabase-update-v7-multi-grand-tests.sql and check admin email.')
+      const latestRows = latest.data || []
+      const latestActiveRows = latestRows.filter(row => row.status !== 'deleted' && Array.isArray(row.questions) && row.questions.length)
+      moduleIds.forEach(moduleId => {
+        if (bank[moduleId]?.length && !latestRows.some(row => row.module_id === moduleId && Number(row.set_no) === 1)) {
+          latestActiveRows.push({ module_id: moduleId, set_no: 1, title: 'Grand Test 1', file_name: 'Existing Questions CSV', questions: bank[moduleId], question_count: bank[moduleId].length, status: 'active', updated_at: contentMeta.questions[moduleId] || null, legacy: true })
+        }
+      })
+      const latestActiveByModule = {}
+      moduleIds.forEach(moduleId => {
+        latestActiveByModule[moduleId] = latestActiveRows.filter(row => row.module_id === moduleId).map(row => ({ setNo: Number(row.set_no), fileName: row.file_name || '', questions: row.questions, broken: brokenQuestionCount(row.questions), keySet: questionKeySet(moduleId, row.questions), row }))
+      })
+      let planned = []
+      let activeHistoryByTarget = {}
+      if (mode === 'replace') {
+        const problems = []
+        items.forEach(item => {
+          const targetSetNo = Number(item.targetSetNo)
+          const target = latestActiveByModule[item.moduleId].find(set => set.setNo === targetSetNo)
+          if (!target) problems.push({ item, error: 'Module ' + item.moduleId + ' Grand Test ' + targetSetNo + ' is not present now. Bulk Replace works only for existing Error Grand Tests. Remove this file or check the Set number.' })
+          else if (!target.broken) problems.push({ item, error: 'Module ' + item.moduleId + ' Grand Test ' + targetSetNo + ' is already correct and active, not in Error status. Remove this file from Bulk Replace.' })
+          const otherOverlap = latestActiveByModule[item.moduleId]
+            .filter(set => set.setNo !== targetSetNo)
+            .map(set => ({ setNo: set.setNo, common: commonKeyCount(item.keySet, set.keySet) }))
+            .sort((a, b) => b.common - a.common)[0]
+          if (otherOverlap && otherOverlap.common >= 90) problems.push({ item, error: 'Latest Supabase check: this CSV has ' + otherOverlap.common + ' questions already present in Module ' + item.moduleId + ' Grand Test ' + otherOverlap.setNo + '. It cannot replace Grand Test ' + targetSetNo + '. Remove this file.' })
+        })
+        if (problems.length) {
+          setBulkPending(prev => prev ? { ...prev, items: withBulkDuplicateErrors(prev.items.map(item => {
+            const found = problems.filter(problem => problem.item.id === item.id)
+            return found.length ? { ...item, baseErrors: [...item.baseErrors, ...found.map(problem => problem.error)] } : item
+          })) } : prev)
+          throw new Error(problems.length + ' file(s) cannot be used for Bulk Replace after the latest Supabase check. Remove the marked files and try again. No new Grand Tests were created.')
+        }
+        planned = items.map(item => {
+          const targetSetNo = Number(item.targetSetNo)
+          const target = latestActiveByModule[item.moduleId].find(set => set.setNo === targetSetNo)
+          if (!moduleRanges[item.moduleId]) moduleRanges[item.moduleId] = { start: targetSetNo, end: targetSetNo, count: 0, setNos: [] }
+          moduleRanges[item.moduleId].start = Math.min(moduleRanges[item.moduleId].start, targetSetNo)
+          moduleRanges[item.moduleId].end = Math.max(moduleRanges[item.moduleId].end, targetSetNo)
+          moduleRanges[item.moduleId].count += 1
+          moduleRanges[item.moduleId].setNos.push(targetSetNo)
+          return { ...item, setNo: targetSetNo, currentBroken: target.broken, currentFileName: target.fileName, currentQuestions: target.questions, currentUpdatedAt: target.row.updated_at || target.row.created_at || null }
+        })
+        const historyCheck = await supabase.from('upload_history').select('id,module_id,resource_type,file_name,item_count,counts,status,action,created_at,updated_at').eq('resource_type', 'questions').eq('status', 'active').in('module_id', moduleIds).limit(1000)
+        if (historyCheck.error) historyWarnings.push('Upload History check: ' + historyCheck.error.message)
+        else (historyCheck.data || []).forEach(row => { activeHistoryByTarget[row.module_id + '-' + historySetNo(row)] = row })
+      } else {
+        const counters = {}
+        moduleIds.forEach(moduleId => {
+          const nums = latestRows.filter(row => row.module_id === moduleId).map(row => Number(row.set_no) || 0)
+          if (bank[moduleId]?.length && !nums.includes(1)) nums.push(1)
+          counters[moduleId] = Math.max(0, ...nums) + 1
+        })
+        const latestDuplicates = []
+        items.forEach(item => {
+          const overlap = latestActiveByModule[item.moduleId]
+            .map(set => ({ setNo: set.setNo, common: commonKeyCount(item.keySet, set.keySet) }))
+            .sort((a, b) => b.common - a.common)[0]
+          if (overlap && overlap.common >= 90) latestDuplicates.push({ item, overlap })
+        })
+        if (latestDuplicates.length) {
+          setBulkPending(prev => prev ? { ...prev, items: withBulkDuplicateErrors(prev.items.map(item => {
+            const found = latestDuplicates.find(duplicate => duplicate.item.id === item.id)
+            return found ? { ...item, baseErrors: [...item.baseErrors, 'Latest Supabase check: this CSV has ' + found.overlap.common + ' questions already present in Module ' + item.moduleId + ' Grand Test ' + found.overlap.setNo + '. Remove this duplicate file.'] } : item
+          })) } : prev)
+          throw new Error(latestDuplicates.length + ' duplicate file(s) found in the latest Supabase check. Remove the marked files and publish again. No existing Grand Test was overwritten.')
+        }
+        planned = items.map(item => {
+          const setNo = counters[item.moduleId]++
+          if (!moduleRanges[item.moduleId]) moduleRanges[item.moduleId] = { start: setNo, end: setNo, count: 0, setNos: [] }
+          moduleRanges[item.moduleId].end = setNo
+          moduleRanges[item.moduleId].count += 1
+          moduleRanges[item.moduleId].setNos.push(setNo)
+          return { ...item, setNo }
+        })
+      }
+      const now = new Date().toISOString()
+      const chunkSize = 4
+      for (let start = 0; start < planned.length; start += chunkSize) {
+        const chunk = planned.slice(start, start + chunkSize)
+        setBulkProgress({ done: publishedIds.size, total: planned.length, text: (mode === 'replace' ? 'Replacing' : 'Publishing') + ' Grand Tests ' + (start + 1) + ' to ' + (start + chunk.length) + ' of ' + planned.length + '...' })
+        const rows = chunk.map(item => ({
+          module_id: item.moduleId,
+          set_no: item.setNo,
+          title: 'Grand Test ' + item.setNo,
+          file_name: item.fileName,
+          questions: item.data,
+          question_count: item.data.length,
+          status: 'active',
+          updated_at: now,
+          updated_by: user.email
+        }))
+        const saved = await supabase.from('module_question_sets').upsert(rows, { onConflict: 'module_id,set_no' }).select('module_id,set_no,title,file_name,questions,question_count,status,created_at,updated_at')
+        if (saved.error) throw new Error('Supabase ' + (mode === 'replace' ? 'replace' : 'publish') + ' failed: ' + saved.error.message + ' Please run supabase-update-v7-multi-grand-tests.sql and check admin email.')
+        chunk.forEach(item => publishedIds.add(item.id))
+        ;(saved.data || rows).forEach(row => upsertQuestionSetState(row))
+        setQuestionSetsError('')
+        for (const item of chunk.filter(x => x.setNo === 1)) {
+          const mirror = await supabase.from('module_questions').upsert({ module_id: item.moduleId, questions: item.data, updated_at: now, updated_by: user.email })
+          if (mirror.error) historyWarnings.push('Module ' + item.moduleId + ' Grand Test 1 legacy mirror: ' + mirror.error.message)
+          else {
+            setBank(prev => ({ ...prev, [item.moduleId]: item.data }))
+            setContentMeta(prev => ({ ...prev, questions: { ...prev.questions, [item.moduleId]: now } }))
+          }
+        }
+        if (mode === 'replace') {
+          for (const item of chunk) {
+            const activeHistory = activeHistoryByTarget[item.moduleId + '-' + item.setNo]
+            if (activeHistory) {
+              const archived = await supabase.from('upload_history').update({ status: 'replaced', action: 'replaced', updated_at: now, deleted_at: null }).eq('id', activeHistory.id)
+              if (archived.error) historyWarnings.push('Module ' + item.moduleId + ' Grand Test ' + item.setNo + ' history archive: ' + archived.error.message)
+            } else {
+              const range = practiceRange(item.setNo)
+              const archived = await supabase.from('upload_history').insert({
+                module_id: item.moduleId,
+                resource_type: 'questions',
+                file_name: item.currentFileName || 'Existing Questions CSV',
+                item_count: item.currentQuestions?.length || 0,
+                counts: { Questions: item.currentQuestions?.length || 0, GrandTest: item.setNo, SetNo: item.setNo, PracticeQuizzes: range[0] + '-' + range[1], BrokenQuestions: item.currentBroken },
+                status: 'replaced',
+                action: 'replaced',
+                storage_path: null,
+                uploaded_by: user.email,
+                snapshot: item.currentQuestions || [],
+                has_snapshot: Boolean(item.currentQuestions?.length),
+                created_at: item.currentUpdatedAt || now,
+                updated_at: now,
+                deleted_at: null,
+                notes: 'Old Error Grand Test archived automatically during Bulk Replace.'
+              })
+              if (archived.error) historyWarnings.push('Module ' + item.moduleId + ' Grand Test ' + item.setNo + ' history archive: ' + archived.error.message)
+            }
+          }
+        }
+        const historyRows = chunk.map(item => {
+          const range = practiceRange(item.setNo)
+          return {
+            module_id: item.moduleId,
+            resource_type: 'questions',
+            file_name: item.fileName,
+            item_count: item.data.length,
+            counts: mode === 'replace'
+              ? { ...item.counts, GrandTest: item.setNo, SetNo: item.setNo, PracticeQuizzes: range[0] + '-' + range[1], BulkReplace: planned.length, ReplacedBrokenQuestions: item.currentBroken }
+              : { ...item.counts, GrandTest: item.setNo, SetNo: item.setNo, PracticeQuizzes: range[0] + '-' + range[1], BulkUpload: planned.length },
+            status: 'active',
+            action: 'uploaded',
+            storage_path: null,
+            uploaded_by: user.email,
+            snapshot: item.data,
+            has_snapshot: true
+          }
+        })
+        const historySaved = await supabase.from('upload_history').insert(historyRows)
+        if (historySaved.error) historyWarnings.push('Upload History: ' + historySaved.error.message)
+        setBulkProgress({ done: publishedIds.size, total: planned.length, text: (mode === 'replace' ? 'Replaced ' : 'Published ') + publishedIds.size + ' of ' + planned.length + ' Grand Tests...' })
+      }
+      await refreshUploadHistory()
+      const rangeText = mode === 'replace'
+        ? Object.entries(moduleRanges).map(([moduleId, range]) => 'Module ' + moduleId + ': Grand Test ' + range.setNos.join(', ') + ' replaced (' + range.count + ')').join(' • ')
+        : Object.entries(moduleRanges).map(([moduleId, range]) => 'Module ' + moduleId + ': Grand Test ' + range.start + (range.end !== range.start ? '-' + range.end : '') + ' (' + range.count + ')').join(' • ')
+      setMessage(mode === 'replace'
+        ? planned.length + ' Error Grand Tests replaced successfully. ' + rangeText + '. Same Grand Test numbers are retained and no new Grand Tests were created. Total ' + (planned.length * 100) + ' correct questions are now active.' + (historyWarnings.length ? ' History warning: ' + historyWarnings.join(' | ') + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated: old Error versions are marked Replaced.')
+        : planned.length + ' Grand Tests published successfully. ' + rangeText + '. Total ' + (planned.length * 100) + ' questions added. Previous Grand Tests remain active and were not replaced.' + (historyWarnings.length ? ' History warning: ' + historyWarnings.join(' | ') + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated for every file.'))
+      logActivity(mode === 'replace' ? 'Bulk Error Grand Tests replaced' : 'Bulk Grand Tests published', rangeText)
+      setBulkPending(null); setBulkMismatchConfirm(false)
+    } catch (err) {
+      if (publishedIds.size) {
+        setBulkPending(prev => prev ? { ...prev, items: withBulkDuplicateErrors(prev.items.filter(item => !publishedIds.has(item.id))) } : prev)
+        setBulkMismatchConfirm(false)
+        await refreshUploadHistory()
+        setError(publishedIds.size + ' Grand Tests were ' + (mode === 'replace' ? 'replaced' : 'published') + ' successfully. Remaining files are still in Bulk Preview. ' + (err.message || 'Please try the remaining files again.'))
+      } else setError(err.message || (mode === 'replace' ? 'Could not replace the Error Grand Tests.' : 'Could not publish the Grand Test CSV files.'))
+    }
+    setBulkBusy(false)
+    setBulkProgress(null)
+  }
+
   async function parseResourcesFile(file, moduleId = adminModule, openPreview = false) {
-    setError(''); setMessage('')
+    setError(''); setMessage(''); setBulkPending(null); setBulkMismatchConfirm(false)
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
     const sheetRows = name => wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' }) : null
     const errors = []
@@ -1729,6 +2110,46 @@ export default function App() {
     const adminNextSetNo = nextQuestionSetNo(adminModule)
     const adminNextRange = practiceRange(adminNextSetNo)
     const totalGrandSets = MODULES.reduce((sum, mod) => sum + activeQuestionSets(mod.id).length, 0)
+    const allAdminQuestionSets = MODULES.flatMap(mod => activeQuestionSets(mod.id).map(set => ({ ...set, moduleId: mod.id, broken: brokenQuestionCount(set.questions) })))
+    const brokenGrandSets = allAdminQuestionSets.filter(set => set.broken > 0)
+    const brokenQuestionTotal = brokenGrandSets.reduce((sum, set) => sum + set.broken, 0)
+    const brokenModuleSummary = MODULES.map(mod => {
+      const count = brokenGrandSets.filter(set => set.moduleId === mod.id).length
+      return count ? 'Module ' + mod.id + ': ' + count + ' Error GT' + (count === 1 ? '' : 's') : null
+    }).filter(Boolean).join(' • ')
+    const adminBrokenCount = adminQuestionSets.filter(set => brokenQuestionCount(set.questions) > 0).length
+    const bulkMode = bulkPending?.mode || 'new'
+    const bulkItems = bulkPending?.items || []
+    const bulkReadyCount = bulkItems.filter(item => !item.errors.length).length
+    const bulkErrorCount = bulkItems.length - bulkReadyCount
+    const bulkOtherModuleCount = bulkItems.filter(item => item.moduleId !== adminModule).length
+    const bulkPlannedById = {}
+    const bulkCounters = {}
+    bulkItems.forEach(item => {
+      if (bulkMode === 'replace') { bulkPlannedById[item.id] = item.targetSetNo || 0; return }
+      if (!bulkCounters[item.moduleId]) bulkCounters[item.moduleId] = nextQuestionSetNo(item.moduleId)
+      bulkPlannedById[item.id] = bulkCounters[item.moduleId]++
+    })
+    const bulkModuleSummary = bulkMode === 'replace'
+      ? Object.entries(bulkItems.reduce((acc, item) => {
+        if (!acc[item.moduleId]) acc[item.moduleId] = []
+        acc[item.moduleId].push(item.targetSetNo || '?')
+        return acc
+      }, {})).map(([moduleId, setNos]) => 'Module ' + moduleId + ': ' + setNos.length + ' file' + (setNos.length === 1 ? '' : 's') + ' → Replace GT ' + setNos.join(', ')).join(' • ')
+      : Object.entries(bulkItems.reduce((acc, item) => {
+        acc[item.moduleId] = (acc[item.moduleId] || 0) + 1
+        return acc
+      }, {})).map(([moduleId, count]) => {
+        const start = nextQuestionSetNo(Number(moduleId))
+        return 'Module ' + moduleId + ': ' + count + ' file' + (count === 1 ? '' : 's') + ' → Grand Test ' + start + (count > 1 ? ' to ' + (start + count - 1) : '')
+      }).join(' • ')
+    const bulkProgressPercent = bulkProgress?.total ? Math.round(bulkProgress.done / bulkProgress.total * 100) : 0
+    const bulkProgressSection = bulkBusy && bulkProgress ? (
+      <div className="bulk-progress" role="status" aria-live="polite">
+        <div className="row spread"><strong>{bulkProgress.text}</strong><span>{bulkProgressPercent}%</span></div>
+        <div className="bulk-progress-track"><div style={{ width: bulkProgressPercent + '%' }} /></div>
+      </div>
+    ) : null
 
     return (<div>{musicButton}
       <header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>ADMIN PANEL</span></button>
@@ -1757,17 +2178,33 @@ export default function App() {
           {adminTab === 'Upload Content' && (<>
             <div className="card">
               <label>Select Module</label>
-              <select value={adminModule} onChange={e => { setAdminModule(Number(e.target.value)); setPending(null); setPodcastMismatchConfirm(false) }}>
+              <select value={adminModule} disabled={bulkBusy} onChange={e => { setAdminModule(Number(e.target.value)); setPending(null); setBulkPending(null); setBulkMismatchConfirm(false); setPodcastMismatchConfirm(false) }}>
                 {MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}
               </select>
             </div>
             <div className="grid" style={{ marginTop: 16 }}>
-              <div className="card">
-                <h3>1. Add Grand Test CSV Set (100Qs)</h3>
-                <p className="muted">File name example: M{adminModule}_Set{adminNextSetNo}_Questions.csv<br /><strong>Current: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions</strong><br />Next upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}. Previous Grand Tests will not be replaced.</p>
-                <p className="muted">Exactly 100 questions covering all module topics.<br /><strong>Supported CSV 1:</strong> Question_ID, Module, Unit_No, Unit, Topic, Question, Option_A, Option_B, Option_C, Option_D, Answer, Explanation<br /><strong>Supported CSV 2:</strong> question, optionA, optionB, optionC, optionD, answer, explanation, topic<br />Check the first 3 questions in Preview before publishing.</p>
+              <div className="card bulk-upload-entry">
+                <h3>1. Grand Test CSV Sets (100Qs Each) - Bulk Replace / Bulk New</h3>
+                {brokenGrandSets.length ? <div className="error bulk-error-summary"><strong>Current Error Grand Tests: {brokenGrandSets.length} GTs</strong> • {brokenQuestionTotal} questions were read incorrectly.<br />{brokenModuleSummary}<br />Veetini <strong>new upload cheyyaku</strong>. Same original CSVs ni <strong>Bulk Replace Error GTs</strong> lo select cheyyi. Same Module + same GT number replace avutundi, new GT create avvadu.</div> : <div className="success">No Error Grand Tests are pending now. Kotta question sets kosam Bulk New Upload use cheyyi.</div>}
+                <p className="muted"><strong>Current Module {adminModule}: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions{adminBrokenCount ? ' • ' + adminBrokenCount + ' Error GT' + (adminBrokenCount === 1 ? '' : 's') : ''}</strong><br />Next <strong>new</strong> upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}.</p>
+                <div className="bulk-mode-grid">
+                  <div className="bulk-mode-box replace">
+                    <h4>A. Bulk Replace Error GTs</h4>
+                    <p>Ipudu Error / Update Pending unna existing GTs kosam. Original CSVs anni okesari select cheyyi: <strong>M1_Set1_Questions.csv ... M8_Set6_Questions.csv</strong>. File name nundi Module + Set number detect chesi ade GT ni replace chestundi.</p>
+                    <label>Select Original CSVs to Replace Error GTs</label>
+                    <input type="file" accept=".csv" multiple disabled={bulkBusy} onChange={e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) parseBulkQuestionFiles(files, adminModule, 'replace') }} />
+                  </div>
+                  <div className="bulk-mode-box new">
+                    <h4>B. Bulk New Grand Tests</h4>
+                    <p>Kotta question sets kosam matrame. Next GT numbers create avutayi. Existing Error GTs alaage untayi, anduke Error files ni ikkada upload cheyyaku.</p>
+                    <label>Select New Grand Test CSV File(s)</label>
+                    <input type="file" accept=".csv" multiple disabled={bulkBusy} onChange={e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length === 1) parseQuestionsFile(files[0]); else if (files.length > 1) parseBulkQuestionFiles(files, adminModule, 'new') }} />
+                  </div>
+                </div>
+                <p className="muted">Each CSV must contain exactly 100 questions covering all module topics. Module is detected from the CSV Module column or file name (M1, M2... M8). Bulk Replace ki file name lo <strong>Set1, Set2 ... Set6</strong> leda CSV lo <strong>SetNo</strong> column undali. Rendu unte rendu same number undali.<br /><strong>Supported CSV 1:</strong> QuestionID, ModuleNo, SetNo, Unit, Topic, Question, OptionA, OptionB, OptionC, OptionD, CorrectAnswer, Explanation<br /><strong>Supported CSV 2:</strong> question, optionA, optionB, optionC, optionD, answer, explanation, topic</p>
                 {questionSetsError && <div className="error">{questionSetsError}</div>}
-                <input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file) }} />
+                <p className="muted">Tip: In the file picker, use Ctrl+A to select all CSVs in a folder. Bulk Preview lo Module + Grand Test mapping check chesaka matrame Replace All / Publish All click cheyyi.</p>
+                {!bulkPending && bulkProgressSection}
               </div>
               <div className="card">
                 <h3>2. Resources Excel</h3>
@@ -1794,24 +2231,61 @@ export default function App() {
                 </div>
               </div>
             </div>
+            {bulkPending && <div className="card bulk-upload-card" style={{ marginTop: 16 }}>
+              <div className="publish-module-banner">{bulkMode === 'replace' ? 'Bulk Replace Error Grand Tests' : 'Bulk New Grand Test Upload'}<strong>{bulkItems.length} CSV Files</strong><span>{bulkModuleSummary}</span></div>
+              <div className="row spread"><h3>Bulk Preview - {bulkReadyCount} Ready, {bulkErrorCount} Error{bulkErrorCount === 1 ? '' : 's'}</h3><span className="count-badge">{bulkItems.reduce((sum, item) => sum + item.data.length, 0)} valid questions</span></div>
+              <p className="muted">{bulkMode === 'replace'
+                ? 'Files are matched by Module + Set number in the file name. Replace All will replace only the existing Error Grand Tests shown below, with the same Grand Test numbers. No new Grand Tests will be created. Latest Error status is checked again in Supabase before replacing. Remove an error or duplicate file, or correct it and select the files again.'
+                : 'Files are sorted by module and file name. Planned Grand Test numbers use the current next numbers; latest numbers are checked again in Supabase before publishing, so existing Grand Tests are not overwritten. Publish All is enabled only when every file is ready. Remove an error or duplicate file, or correct it and select the files again.'}</p>
+              {bulkOtherModuleCount > 0 && <div className="warning-box">⚠️ <strong>Other-module files included:</strong> {bulkOtherModuleCount} file{bulkOtherModuleCount === 1 ? '' : 's'} belong to modules other than selected Module {adminModule}. Check the Module column below.<label className="check-label"><input type="checkbox" checked={bulkMismatchConfirm} disabled={bulkBusy} onChange={e => setBulkMismatchConfirm(e.target.checked)} /> Yes, {bulkMode === 'replace' ? 'replace the Grand Test shown for each file in its own module.' : 'publish each file to the module shown in Bulk Preview.'}</label></div>}
+              {bulkProgressSection}
+              <div className="table-scroll"><table className="bulk-table"><thead><tr><th>#</th><th>Module</th><th>{bulkMode === 'replace' ? 'Replace Grand Test' : 'Planned Grand Test'}</th><th>File</th><th>Questions</th><th>Topics</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>{bulkItems.map((item, index) => {
+                const plannedSetNo = bulkPlannedById[item.id]
+                const range = plannedSetNo ? practiceRange(plannedSetNo) : null
+                return <tr key={item.id} className={item.errors.length ? 'bulk-row-error' : ''}>
+                  <td><strong>{index + 1}</strong></td>
+                  <td><strong>Module {item.moduleId}</strong><br /><small>{MODULES[item.moduleId - 1]?.name}</small></td>
+                  <td>{plannedSetNo ? <><strong>Grand Test {plannedSetNo}</strong><br /><small>Practice Quiz {range[0]}-{range[1]}</small>{bulkMode === 'replace' && <><br /><span className="status-pill deleted">Current: Error</span><br /><small>{item.currentBroken} / 100 questions incorrect</small></>}</> : <strong>Not matched</strong>}</td>
+                  <td className="file-name">{item.fileName}<br /><small>{item.csvFormat || 'CSV'}{item.csvModule ? ' • CSV Module ' + item.csvModule : ''}{item.detectedModule ? ' • File Module ' + item.detectedModule : ''}{item.fileSetNo ? ' • File Set ' + item.fileSetNo : ''}{item.csvSetNo ? ' • CSV Set ' + item.csvSetNo : ''}</small>
+                    {item.errors.length > 0 && <div className="bulk-file-errors">{item.errors.slice(0, 4).map((err, errorIndex) => <div key={errorIndex}>• {err}</div>)}{item.errors.length > 4 && <div>• +{item.errors.length - 4} more errors</div>}</div>}
+                  </td>
+                  <td><strong>{item.data.length} / 100</strong></td>
+                  <td>{item.topicsCovered}</td>
+                  <td><span className={'status-pill ' + (item.errors.length ? 'deleted' : 'active')}>{item.errors.length ? 'Error' : 'Ready'}</span></td>
+                  <td><button className="btn danger-btn small-btn" disabled={bulkBusy} onClick={() => removeBulkItem(item.id)}>Remove</button></td>
+                </tr>
+              })}</tbody></table></div>
+              {bulkErrorCount > 0
+                ? <div className="error">{bulkErrorCount} file{bulkErrorCount === 1 ? '' : 's'} must be fixed or removed before {bulkMode === 'replace' ? 'Replace All' : 'Publish All'}. No Grand Tests from this bulk selection have been {bulkMode === 'replace' ? 'replaced' : 'published'} yet.</div>
+                : <div className="success">{bulkMode === 'replace'
+                  ? 'All ' + bulkItems.length + ' files are ready. Replace All will replace ' + bulkItems.length + ' existing Error Grand Tests with the same numbers and ' + (bulkItems.length * 100) + ' correct questions. No new Grand Tests will be created.'
+                  : 'All ' + bulkItems.length + ' files are ready. Publish All will create ' + bulkItems.length + ' separate Grand Tests with ' + (bulkItems.length * 100) + ' questions. Previous Grand Tests remain active.'}</div>}
+              <div className="row" style={{ marginTop: 16 }}>
+                <button className="btn primary" disabled={bulkBusy || bulkErrorCount > 0 || (bulkOtherModuleCount > 0 && !bulkMismatchConfirm)} onClick={publishBulkPending}>{bulkBusy ? (bulkMode === 'replace' ? 'Replacing...' : 'Publishing...') : bulkMode === 'replace' ? 'Replace All ' + bulkItems.length + ' Error Grand Tests' : 'Publish All ' + bulkItems.length + ' Grand Tests'}</button>
+                <button className="btn" disabled={bulkBusy} onClick={() => { setBulkPending(null); setBulkMismatchConfirm(false) }}>Cancel Bulk {bulkMode === 'replace' ? 'Replace' : 'Upload'}</button>
+              </div>
+            </div>}
             <div className="card" style={{ marginTop: 16 }}>
-              <div className="row spread"><h3>🏆 Module {adminModule} Grand Test Sets ({adminQuestionSets.length} / 5+)</h3><span className="count-badge">All modules total: {totalGrandSets} Grand Tests</span></div>
-              <p className="muted">Every set is separate. Replace or Delete applies only to that set. Uploading a new CSV creates the next Grand Test.</p>
+              <div className="row spread"><h3>🏆 Module {adminModule} Grand Test Sets ({adminQuestionSets.length} / 5+)</h3><span className="count-badge">All modules total: {totalGrandSets} Grand Tests{brokenGrandSets.length ? ' • ' + brokenGrandSets.length + ' Error' : ' • No Error GTs'}</span></div>
+              <p className="muted">Every set is separate. Replace or Delete applies only to that set. Uploading a new CSV creates the next Grand Test. Error sets ni <strong>Bulk Replace Error GTs</strong> tho anni modules okesari fix cheyyochu.</p>
               {adminQuestionSets.length ? <div className="grid">{adminQuestionSets.map(set => {
                 const target = activeUploadFor(adminModule, 'questions', uploadHistory, set.set_no)
                 const range = practiceRange(set.set_no)
                 const broken = brokenQuestionCount(set.questions)
                 return <div className={'card quiz-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}>
-                  <span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3>
+                  <span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><span className={'status-pill ' + (broken ? 'deleted' : 'active')}>{broken ? 'Error' : 'Active'}</span>
                   <p className="muted">Practice Quiz {range[0]}-{range[1]}<br />{set.file_name || 'Questions CSV'}<br />{set.questions.length} questions{set.updated_at ? ' • ' + formatDateTime(set.updated_at) : ''}</p>
-                  {broken > 0 && <div className="broken-set-warning">⚠️ {broken} questions were read incorrectly. Use <strong>Replace This Set</strong> and upload the same CSV again. Do not upload it as a new Grand Test.</div>}
+                  {broken > 0 && <div className="broken-set-warning">⚠️ {broken} questions were read incorrectly. Use <strong>Replace This Set</strong> for this one, or <strong>Bulk Replace Error GTs</strong> for all modules. Do not upload it as a new Grand Test.</div>}
                   <div className="history-actions">
                     <label className="btn small-btn file-btn">Replace This Set<input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file, adminModule, true, set.set_no) }} /></label>
                     <button className="btn danger-btn small-btn" disabled={historyBusy || !target} onClick={() => setDeleteTarget(target)}>Delete This Set</button>
                   </div>
                 </div>
               })}</div> : <p className="muted">No Grand Test sets yet. Upload the first 100-question CSV to create Grand Test 1.</p>}
-              {adminQuestionSets.length < 5 && <div className="success" style={{ marginTop: 14 }}>Target: Upload {5 - adminQuestionSets.length} more 100-question CSV set{5 - adminQuestionSets.length === 1 ? '' : 's'} for Module {adminModule} to complete 5 Grand Tests. You can then add Grand Tests 6, 7, 8 and more.</div>}
+              {adminBrokenCount > 0
+                ? <div className="warning-box">Module {adminModule} lo {adminBrokenCount} Error GT{adminBrokenCount === 1 ? '' : 's'} unnayi. Mundhu <strong>Bulk Replace Error GTs</strong> tho fix cheyyi. New GTs tarvatha add cheyyi.</div>
+                : adminQuestionSets.length < 5 && <div className="success" style={{ marginTop: 14 }}>Target: Upload {5 - adminQuestionSets.length} more 100-question CSV set{5 - adminQuestionSets.length === 1 ? '' : 's'} for Module {adminModule} to complete 5 Grand Tests. You can then add Grand Tests 6, 7, 8 and more.</div>}
             </div>
             {pending && <div className="card" style={{ marginTop: 16 }}>
               <div className="publish-module-banner">Publishing to <strong>MODULE {pending.moduleId}</strong><span>{MODULES[pending.moduleId - 1]?.name}{pending.type === 'questions' ? (pending.replaceSetNo ? ' • Replace Grand Test ' + pending.replaceSetNo + ' only' : ' • New Grand Test ' + pending.setNo) : ''}</span></div>
