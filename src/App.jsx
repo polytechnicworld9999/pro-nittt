@@ -44,6 +44,23 @@ const BANNER_ICONS = ['🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆
 const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
+const FEEDBACK_CATEGORIES = [
+  { value: 'Content', label: '📚 Content Feedback' },
+  { value: 'Tests', label: '📝 Tests / Grand Tests' },
+  { value: 'Payment Error', label: '💳 Payment Error' },
+  { value: 'Technical Issue', label: '🛠️ Technical Issue' },
+  { value: 'Suggestion', label: '💡 Suggestion' },
+  { value: 'Other', label: '💬 Other Feedback' }
+]
+const FEEDBACK_STATUSES = [
+  { value: 'new', label: '🆕 New' },
+  { value: 'in_progress', label: '⏳ In Progress' },
+  { value: 'resolved', label: '✅ Resolved' },
+  { value: 'closed', label: '🔒 Closed' }
+]
+function feedbackCategoryLabel(value) { return FEEDBACK_CATEGORIES.find(x => x.value === value)?.label || value || 'Feedback' }
+function feedbackStatusLabel(value) { return FEEDBACK_STATUSES.find(x => x.value === value)?.label || value || 'New' }
+
 function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback } catch { return fallback } }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)) } catch {} }
 function txt(v) { return String(v ?? '').trim() }
@@ -197,6 +214,30 @@ export default function App() {
   const [adminActivities, setAdminActivities] = useState([])
   const [adminUnlocks, setAdminUnlocks] = useState([])
   const [adminPayments, setAdminPayments] = useState([])
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [feedbackForm, setFeedbackForm] = useState({ category: 'Content', moduleId: '', rating: 5, subject: '', message: '', mobile: '', context: '' })
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
+  const [feedbackError, setFeedbackError] = useState('')
+  const [myFeedback, setMyFeedback] = useState([])
+  const [adminFeedback, setAdminFeedback] = useState([])
+  const [feedbackTableError, setFeedbackTableError] = useState('')
+  const [feedbackCategoryFilter, setFeedbackCategoryFilter] = useState('all')
+  const [feedbackStatusFilter, setFeedbackStatusFilter] = useState('all')
+  const [feedbackModuleFilter, setFeedbackModuleFilter] = useState('all')
+  const [feedbackSearch, setFeedbackSearch] = useState('')
+  const [feedbackBusyId, setFeedbackBusyId] = useState(null)
+  const [feedbackNotes, setFeedbackNotes] = useState({})
+  const [adminUnlockGrants, setAdminUnlockGrants] = useState([])
+  const [unlockAuditError, setUnlockAuditError] = useState('')
+  const [unlockUserId, setUnlockUserId] = useState('')
+  const [unlockSearch, setUnlockSearch] = useState('')
+  const [unlockType, setUnlockType] = useState('grand')
+  const [unlockModule, setUnlockModule] = useState(1)
+  const [unlockSetNo, setUnlockSetNo] = useState(1)
+  const [unlockQuizNo, setUnlockQuizNo] = useState(1)
+  const [unlockReason, setUnlockReason] = useState('Payment verified')
+  const [unlockNote, setUnlockNote] = useState('')
+  const [unlockBusy, setUnlockBusy] = useState(false)
   const [uploadHistory, setUploadHistory] = useState([])
   const [uploadHistoryError, setUploadHistoryError] = useState('')
   const [historyModule, setHistoryModule] = useState('all')
@@ -296,6 +337,9 @@ export default function App() {
       if (qa.data) setWeakAttempts(qa.data.map(x => ({ moduleId: x.module_id, topic: x.topic, questionKey: x.question_key, question: x.question, correct: x.correct, date: x.created_at })))
       const pr = await supabase.from('user_progress').select('*').eq('user_id', u.id).maybeSingle()
       if (pr.data) { setFlashViewed(pr.data.flash_viewed || {}); setResourcesViewed(pr.data.resources_viewed || []) }
+      const fb = await supabase.from('feedback').select('*').eq('user_id', u.id).order('created_at', { ascending: false }).limit(20)
+      if (!fb.error) { setMyFeedback(fb.data || []); setFeedbackTableError('') }
+      else setFeedbackTableError('Feedback table is not ready. Admin should run supabase-update-v8-feedback-unlock.sql in Supabase SQL Editor.')
     } catch {}
     if (!isAdminRoute) setView(v => v === 'home' ? 'dashboard' : v)
   }
@@ -329,6 +373,12 @@ export default function App() {
       const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(200); if (ac.data) setAdminActivities(ac.data)
       const un = await supabase.from('unlocks').select('*').order('created_at', { ascending: false }); if (un.data) setAdminUnlocks(un.data)
       const pay = await supabase.from('payments').select('*').order('created_at', { ascending: false }); if (pay.data) setAdminPayments(pay.data)
+      const fb = await supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(1000)
+      if (!fb.error) { setAdminFeedback(fb.data || []); setFeedbackTableError('') }
+      else setFeedbackTableError('Feedback table is not ready. Run supabase-update-v8-feedback-unlock.sql in Supabase SQL Editor, then refresh Admin.')
+      const grants = await supabase.from('unlock_grants').select('*').order('created_at', { ascending: false }).limit(200)
+      if (!grants.error) { setAdminUnlockGrants(grants.data || []); setUnlockAuditError('') }
+      else setUnlockAuditError('Unlock audit table is not ready. Run supabase-update-v8-feedback-unlock.sql in Supabase SQL Editor.')
       await loadContent()
       await refreshUploadHistory()
     } catch {}
@@ -698,6 +748,181 @@ export default function App() {
     if (saved) setProfile(saved); setError(''); setMessage('Profile updated successfully.')
   }
 
+  function openFeedback(prefill = {}) {
+    if (!member) { setAuthOpen(true); return }
+    setFeedbackError('')
+    setFeedbackForm({
+      category: prefill.category || 'Content',
+      moduleId: prefill.moduleId ?? (view === 'module' ? selectedModule.id : ''),
+      rating: prefill.rating || 5,
+      subject: prefill.subject || '',
+      message: prefill.message || '',
+      mobile: member.mobile || '',
+      context: prefill.context || (view === 'module' ? 'Module ' + selectedModule.id + ' - ' + activeTab : view)
+    })
+    setFeedbackOpen(true)
+  }
+  async function submitFeedback() {
+    if (!user || !member) { setAuthOpen(true); return }
+    const messageText = txt(feedbackForm.message)
+    if (messageText.length < 5) { setFeedbackError('Please write your feedback / issue in a few words.'); return }
+    if (!supabase) { setFeedbackError('Supabase is not configured.'); return }
+    setFeedbackSubmitting(true); setFeedbackError('')
+    const row = {
+      user_id: user.id,
+      email: user.email,
+      name: member.name || '',
+      mobile: txt(feedbackForm.mobile),
+      category: feedbackForm.category,
+      module_id: feedbackForm.moduleId ? Number(feedbackForm.moduleId) : null,
+      rating: Number(feedbackForm.rating) || null,
+      subject: txt(feedbackForm.subject) || feedbackCategoryLabel(feedbackForm.category),
+      message: messageText,
+      page_context: txt(feedbackForm.context),
+      status: 'new'
+    }
+    const { data, error: err } = await supabase.from('feedback').insert(row).select().maybeSingle()
+    setFeedbackSubmitting(false)
+    if (err) {
+      setFeedbackError(err.message + ' If feedback table is missing, admin should run supabase-update-v8-feedback-unlock.sql.')
+      return
+    }
+    if (data) setMyFeedback(prev => [data, ...prev])
+    setFeedbackOpen(false)
+    setMessage('Thank you! Your feedback is submitted successfully. Admin dashboard lo kanipistundi, we will check it soon. 💬')
+    logActivity('Feedback submitted', feedbackForm.category + (row.module_id ? ' - Module ' + row.module_id : '') + ' - ' + row.subject)
+  }
+  async function refreshAdminFeedback() {
+    if (!supabase) return
+    const fb = await supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(1000)
+    if (!fb.error) { setAdminFeedback(fb.data || []); setFeedbackTableError(''); setMessage('Feedback refreshed. Total feedbacks: ' + (fb.data || []).length) }
+    else setFeedbackTableError('Feedback table is not ready. Run supabase-update-v8-feedback-unlock.sql in Supabase SQL Editor, then refresh Admin.')
+  }
+  async function updateFeedbackStatus(row, status) {
+    if (!supabase || !row?.id) return
+    setFeedbackBusyId(row.id); setError('')
+    const { data, error: err } = await supabase.from('feedback').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id).select().maybeSingle()
+    setFeedbackBusyId(null)
+    if (err) { setError(err.message); return }
+    setAdminFeedback(prev => prev.map(x => x.id === row.id ? (data || { ...x, status }) : x))
+    setMessage('Feedback marked as ' + feedbackStatusLabel(status) + '.')
+  }
+  async function saveFeedbackAdminNote(row) {
+    if (!supabase || !row?.id) return
+    const note = feedbackNotes[row.id] ?? row.admin_note ?? ''
+    setFeedbackBusyId(row.id); setError('')
+    const { data, error: err } = await supabase.from('feedback').update({ admin_note: note, updated_at: new Date().toISOString() }).eq('id', row.id).select().maybeSingle()
+    setFeedbackBusyId(null)
+    if (err) { setError(err.message); return }
+    setAdminFeedback(prev => prev.map(x => x.id === row.id ? (data || { ...x, admin_note: note }) : x))
+    setMessage('Admin note saved for feedback.')
+  }
+  async function deleteFeedback(row) {
+    if (!supabase || !row?.id) return
+    if (!window.confirm('Delete this feedback permanently?')) return
+    setFeedbackBusyId(row.id); setError('')
+    const { error: err } = await supabase.from('feedback').delete().eq('id', row.id)
+    setFeedbackBusyId(null)
+    if (err) { setError(err.message); return }
+    setAdminFeedback(prev => prev.filter(x => x.id !== row.id))
+    setMessage('Feedback deleted.')
+  }
+  function exportFeedback() {
+    const rows = [['Date', 'Category', 'Status', 'Module', 'Rating', 'Subject', 'Message', 'Name', 'Email', 'Mobile', 'Context', 'Admin Note'], ...adminFeedback.map(x => [x.created_at || '', x.category || '', x.status || '', x.module_id || '', x.rating || '', x.subject || '', x.message || '', x.name || '', x.email || '', x.mobile || '', x.page_context || '', x.admin_note || ''])]
+    const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n')
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'pronittt-feedback.csv'; a.click()
+  }
+  function selectedUnlockKey() {
+    if (unlockType === 'all-pack') return 'all-modules-pack'
+    if (unlockType === 'module-pack') return 'module-' + unlockModule + '-pack'
+    if (unlockType === 'quiz') return unlockModule + '-quiz' + unlockQuizNo
+    return grandUnlockKey(unlockModule, unlockSetNo)
+  }
+  function unlockTitleForKey(key) {
+    if (key === 'all-modules-pack') return 'All 8 Modules Lifetime Pack'
+    const pack = String(key || '').match(/^module-(\d+)-pack$/); if (pack) return 'Module ' + pack[1] + ' Lifetime Pack'
+    const grand = String(key || '').match(/^(\d+)-grand(\d+)?$/); if (grand) return 'Module ' + grand[1] + ' Grand Test ' + (grand[2] || 1)
+    const quiz = String(key || '').match(/^(\d+)-quiz(\d+)$/); if (quiz) return 'Module ' + quiz[1] + ' Practice Quiz ' + quiz[2]
+    return planLabel(key)
+  }
+  async function recordUnlockGrant(profileRow, unlockKey, action, reason, note) {
+    if (!supabase) return false
+    const audit = {
+      user_id: profileRow?.id || unlockUserId,
+      email: profileRow?.email || '',
+      unlock_key: unlockKey,
+      title: unlockTitleForKey(unlockKey),
+      action,
+      reason: reason || '',
+      note: note || '',
+      granted_by: user?.email || ''
+    }
+    const { data, error: err } = await supabase.from('unlock_grants').insert(audit).select().maybeSingle()
+    if (err) { setUnlockAuditError('Unlock saved, but audit history table is not ready. Run supabase-update-v8-feedback-unlock.sql.'); return false }
+    if (data) setAdminUnlockGrants(prev => [data, ...prev])
+    setUnlockAuditError('')
+    return true
+  }
+  async function grantSelectedUnlock() {
+    const feedbackProfile = adminFeedback.find(x => x.user_id === unlockUserId)
+    const profileRow = adminProfiles.find(m => m.id === unlockUserId) || (feedbackProfile ? { id: unlockUserId, email: feedbackProfile.email, name: feedbackProfile.name, mobile: feedbackProfile.mobile } : null)
+    if (!profileRow) { setError('Please select a learner first.'); return }
+    if (!supabase) { setError('Supabase is not configured.'); return }
+    const key = selectedUnlockKey()
+    const title = unlockTitleForKey(key)
+    if (adminUnlocks.some(x => x.user_id === profileRow.id && x.unlock_key === key)) { setMessage(title + ' already unlocked for ' + (profileRow.email || profileRow.name) + '.'); return }
+    setUnlockBusy(true); setError(''); setMessage('')
+    const { data, error: err } = await supabase.from('unlocks').upsert({ user_id: profileRow.id, unlock_key: key }, { onConflict: 'user_id,unlock_key' }).select().maybeSingle()
+    if (err) { setUnlockBusy(false); setError(err.message); return }
+    const saved = data || { user_id: profileRow.id, unlock_key: key, created_at: new Date().toISOString() }
+    setAdminUnlocks(prev => [saved, ...prev.filter(x => !(x.user_id === profileRow.id && x.unlock_key === key))])
+    await recordUnlockGrant(profileRow, key, 'grant', unlockReason, unlockNote)
+    setUnlockBusy(false)
+    setMessage('✅ ' + title + ' unlocked for ' + (profileRow.name || profileRow.email) + '. Learner refresh / re-login cheste access kanipistundi.')
+    logActivity('Admin unlocked access', title + ' for ' + (profileRow.email || profileRow.id) + ' - ' + unlockReason)
+  }
+  async function revokeUnlockAccess(profileRow, unlockKey) {
+    if (!supabase || !profileRow?.id || !unlockKey) return
+    const title = unlockTitleForKey(unlockKey)
+    if (!window.confirm('Remove ' + title + ' access for ' + (profileRow.email || profileRow.name) + '?')) return
+    setUnlockBusy(true); setError(''); setMessage('')
+    const { error: err } = await supabase.from('unlocks').delete().eq('user_id', profileRow.id).eq('unlock_key', unlockKey)
+    if (err) { setUnlockBusy(false); setError(err.message); return }
+    setAdminUnlocks(prev => prev.filter(x => !(x.user_id === profileRow.id && x.unlock_key === unlockKey)))
+    await recordUnlockGrant(profileRow, unlockKey, 'revoke', unlockReason, unlockNote)
+    setUnlockBusy(false)
+    setMessage(title + ' access removed for ' + (profileRow.name || profileRow.email) + '.')
+  }
+  function openUnlockManager(profileRow, prefill = {}) {
+    if (profileRow?.id) { setUnlockUserId(profileRow.id); setUnlockSearch(profileRow.email || profileRow.name || '') }
+    if (prefill.moduleId) setUnlockModule(Number(prefill.moduleId))
+    if (prefill.type) setUnlockType(prefill.type)
+    if (prefill.setNo) setUnlockSetNo(Number(prefill.setNo))
+    if (prefill.quizNo) setUnlockQuizNo(Number(prefill.quizNo))
+    if (prefill.reason) setUnlockReason(prefill.reason)
+    if (prefill.note !== undefined) setUnlockNote(prefill.note)
+    setAdminTab('Unlock Access')
+    window.scrollTo(0, 0)
+  }
+  function openUnlockFromFeedback(row) {
+    const profileRow = adminProfiles.find(m => m.id === row.user_id) || { id: row.user_id, email: row.email, name: row.name }
+    const text = ((row.subject || '') + ' ' + (row.page_context || '') + ' ' + (row.message || '')).toLowerCase()
+    const grandMatch = text.match(/grand test\s*(\d+)/)
+    const quizMatch = text.match(/practice quiz\s*(\d+)|quiz\s*(\d+)/)
+    let type = 'grand'
+    if (text.includes('all 8') || text.includes('all modules')) type = 'all-pack'
+    else if (text.includes('lifetime pack') || text.includes('module pack')) type = 'module-pack'
+    else if (quizMatch && !grandMatch) type = 'quiz'
+    openUnlockManager(profileRow, {
+      moduleId: row.module_id || 1,
+      type,
+      setNo: grandMatch ? Number(grandMatch[1]) : 1,
+      quizNo: quizMatch ? Number(quizMatch[1] || quizMatch[2]) : 1,
+      reason: row.category === 'Payment Error' ? 'Payment error resolved' : 'Support / correction',
+      note: 'Feedback: ' + (row.subject || row.category || '') + (row.message ? ' - ' + String(row.message).slice(0, 180) : '')
+    })
+  }
+
   function selectPodcastFile(file) {
     setError(''); setMessage('')
     const ext = (file.name.split('.').pop() || '').toLowerCase()
@@ -1049,7 +1274,36 @@ export default function App() {
       <p className="muted">Pay using any UPI app to:</p><p style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
       <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
       <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
+      <button className="btn feedback-payment-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { const p = payment; setPayment(null); openFeedback({ category: 'Payment Error', moduleId: p.moduleId || '', subject: 'Payment issue - ' + p.title, message: 'Payment plan: ' + p.title + '\nAmount: Rs.' + p.amount + '/-\nUPI transaction / UTR details: \nIssue details: ', context: 'Payment modal - ' + p.title }) }}>💳 Payment Issue? Give Feedback</button>
       <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={() => setPayment(null)}>Cancel</button>
+    </div></div>
+  )
+
+  const feedbackModal = feedbackOpen && member && (
+    <div className="modal-bg"><div className="modal feedback-modal">
+      <button className="close" onClick={() => setFeedbackOpen(false)}>x</button>
+      <span className="banner-tag">LEARNER FEEDBACK</span>
+      <h2>💬 Give Feedback</h2>
+      <p className="muted">Content, Tests, Payment Error, technical issue or suggestion — ikkada submit cheyyi. Feedback direct ga Admin Dashboard lo kanipistundi.</p>
+      <label>Feedback Type</label>
+      <div className="feedback-category-grid">{FEEDBACK_CATEGORIES.map(c => <button type="button" key={c.value} className={'feedback-category' + (feedbackForm.category === c.value ? ' active' : '')} onClick={() => setFeedbackForm({ ...feedbackForm, category: c.value })}>{c.label}</button>)}</div>
+      <div className="feedback-form-grid">
+        <div><label>Module (optional)</label><select value={feedbackForm.moduleId} onChange={e => setFeedbackForm({ ...feedbackForm, moduleId: e.target.value })}><option value="">General / All Modules</option>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select></div>
+        <div><label>Mobile / WhatsApp (optional)</label><input value={feedbackForm.mobile} onChange={e => setFeedbackForm({ ...feedbackForm, mobile: e.target.value })} placeholder="For quick support" /></div>
+      </div>
+      <label>Your Rating</label>
+      <div className="feedback-rating">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={feedbackForm.rating >= n ? 'active' : ''} onClick={() => setFeedbackForm({ ...feedbackForm, rating: n })} aria-label={n + ' star'}>★</button>)}<span>{feedbackForm.rating}/5</span></div>
+      <label>Subject</label>
+      <input value={feedbackForm.subject} onChange={e => setFeedbackForm({ ...feedbackForm, subject: e.target.value })} placeholder="Example: Module 4 Grand Test 2 question correction" />
+      <label>Feedback / Issue Details *</label>
+      <textarea rows="6" value={feedbackForm.message} onChange={e => setFeedbackForm({ ...feedbackForm, message: e.target.value })} placeholder={feedbackForm.category === 'Payment Error' ? 'Payment amount, UPI transaction ID / UTR, date/time and issue details ikkada rayi...' : 'Mee feedback clear ga ikkada rayi...'} />
+      <p className="muted feedback-context">Submitting as <strong>{member.name || member.email}</strong> • {member.email}{feedbackForm.context ? ' • ' + feedbackForm.context : ''}</p>
+      {feedbackError && <div className="error">{feedbackError}</div>}
+      {feedbackTableError && <div className="warning-box">{feedbackTableError}</div>}
+      <div className="row" style={{ marginTop: 16 }}>
+        <button className="btn primary" disabled={feedbackSubmitting} onClick={submitFeedback}>{feedbackSubmitting ? 'Submitting...' : 'Submit Feedback'}</button>
+        <button className="btn" disabled={feedbackSubmitting} onClick={() => setFeedbackOpen(false)}>Cancel</button>
+      </div>
     </div></div>
   )
 
@@ -1081,6 +1335,131 @@ export default function App() {
       return { mod, users: new Set(at.map(a => a.user_id)).size, paid, quizUnlocks: un.filter(u => /-quiz\d+$/.test(u.unlock_key)).length, grandSets: activeQuestionSets(mod.id).length, grandUnlocks: un.filter(u => new RegExp('^' + mod.id + '-grand\\d*$').test(u.unlock_key)).length, packs: un.filter(u => u.unlock_key === 'module-' + mod.id + '-pack').length, revenue, attempts: at.length, avg: total ? Math.round(score / total * 100) : 0 }
     })
     const profileEmail = id => adminProfiles.find(m => m.id === id)?.email || id || '-'
+
+    const feedbackNewCount = adminFeedback.filter(x => (x.status || 'new') === 'new').length
+    const feedbackPaymentCount = adminFeedback.filter(x => x.category === 'Payment Error' && x.status !== 'resolved' && x.status !== 'closed').length
+    const feedbackAvgRating = adminFeedback.filter(x => x.rating).length ? (adminFeedback.reduce((sum, x) => sum + Number(x.rating || 0), 0) / adminFeedback.filter(x => x.rating).length).toFixed(1) : '-'
+    const filteredFeedback = adminFeedback.filter(x => {
+      const search = feedbackSearch.trim().toLowerCase()
+      return (feedbackCategoryFilter === 'all' || x.category === feedbackCategoryFilter) &&
+        (feedbackStatusFilter === 'all' || (x.status || 'new') === feedbackStatusFilter) &&
+        (feedbackModuleFilter === 'all' || x.module_id === Number(feedbackModuleFilter)) &&
+        (!search || [x.subject, x.message, x.name, x.email, x.mobile, x.page_context].join(' ').toLowerCase().includes(search))
+    })
+    const unlockFeedbackProfile = adminFeedback.find(x => x.user_id === unlockUserId)
+    const unlockProfile = adminProfiles.find(m => m.id === unlockUserId) || (unlockUserId && unlockFeedbackProfile ? { id: unlockUserId, email: unlockFeedbackProfile.email, name: unlockFeedbackProfile.name, mobile: unlockFeedbackProfile.mobile } : null)
+    const unlockProfileAccess = unlockProfile ? adminUnlocks.filter(x => x.user_id === unlockProfile.id) : []
+    const unlockFilteredProfiles = adminProfiles.filter(m => {
+      const search = unlockSearch.trim().toLowerCase()
+      return !search || [m.name, m.email, m.mobile, m.dept, m.college].join(' ').toLowerCase().includes(search)
+    })
+    const unlockPreviewKey = selectedUnlockKey()
+    const unlockPreviewTitle = unlockTitleForKey(unlockPreviewKey)
+    const unlockAlready = Boolean(unlockProfile && adminUnlocks.some(x => x.user_id === unlockProfile.id && x.unlock_key === unlockPreviewKey))
+    const feedbackSection = (<>
+      <div className="history-hero feedback-admin-hero">
+        <div><span className="banner-tag">V8 LEARNER FEEDBACK</span><h2>💬 Feedback Inbox</h2><p>Content, Tests, Payment Error, technical issues and suggestions anni ikkade kanipistayi. Payment error ayithe direct ga learner ki Grand Test / Module Pack unlock cheyyochu.</p></div>
+        <div className="row"><button className="btn indigo" onClick={refreshAdminFeedback}>↻ Refresh Feedback</button><button className="btn" onClick={exportFeedback}>Export CSV</button></div>
+      </div>
+      {feedbackTableError && <div className="error">{feedbackTableError}</div>}
+      <div className="grid history-stats">
+        <div className="card stat-card stat-1"><span>💬</span><h3>Total Feedback</h3><p>{adminFeedback.length}</p><small>All learner submissions</small></div>
+        <div className="card stat-card stat-4"><span>🆕</span><h3>New Feedback</h3><p>{feedbackNewCount}</p><small>Action pending</small></div>
+        <div className="card stat-card stat-2"><span>💳</span><h3>Payment Errors</h3><p>{feedbackPaymentCount}</p><small>Open payment issues</small></div>
+        <div className="card stat-card stat-3"><span>⭐</span><h3>Average Rating</h3><p>{feedbackAvgRating}</p><small>Learner rating / 5</small></div>
+      </div>
+      <div className="card history-filters">
+        <div><label>Category</label><select value={feedbackCategoryFilter} onChange={e => setFeedbackCategoryFilter(e.target.value)}><option value="all">All Categories</option>{FEEDBACK_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
+        <div><label>Status</label><select value={feedbackStatusFilter} onChange={e => setFeedbackStatusFilter(e.target.value)}><option value="all">All Status</option>{FEEDBACK_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select></div>
+        <div><label>Module</label><select value={feedbackModuleFilter} onChange={e => setFeedbackModuleFilter(e.target.value)}><option value="all">All Modules</option>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id}</option>)}</select></div>
+        <div><label>Search Learner / Issue</label><input value={feedbackSearch} onChange={e => setFeedbackSearch(e.target.value)} placeholder="Email, name, payment, Grand Test..." /></div>
+      </div>
+      <h2 className="section-title">Feedback Messages ({filteredFeedback.length})</h2>
+      {filteredFeedback.length ? <div className="feedback-admin-list">{filteredFeedback.map(row => (
+        <article className={'card feedback-admin-card category-' + String(row.category || 'other').toLowerCase().replace(/[^a-z]+/g, '-')} key={row.id}>
+          <div className="feedback-card-head">
+            <div><span className="status-pill feedback-category-pill">{feedbackCategoryLabel(row.category)}</span> <span className={'status-pill feedback-' + (row.status || 'new')}>{feedbackStatusLabel(row.status)}</span>{row.module_id && <span className="status-pill active">Module {row.module_id}</span>}</div>
+            <small>{formatDateTime(row.created_at)}</small>
+          </div>
+          <h3>{row.subject || feedbackCategoryLabel(row.category)}</h3>
+          <p className="feedback-message">{row.message}</p>
+          <div className="feedback-meta-grid">
+            <p><strong>Learner:</strong> {row.name || '-'}<br /><small>{row.email || profileEmail(row.user_id)}</small></p>
+            <p><strong>Mobile:</strong> {row.mobile || '-'}<br /><small>Rating: {row.rating ? '★'.repeat(row.rating) + ' ' + row.rating + '/5' : '-'}</small></p>
+            <p><strong>Context:</strong> {row.page_context || '-'}<br /><small>{row.module_id ? MODULES[row.module_id - 1]?.name : 'General feedback'}</small></p>
+          </div>
+          <label>Admin Note</label>
+          <textarea rows="2" value={feedbackNotes[row.id] ?? row.admin_note ?? ''} onChange={e => setFeedbackNotes(prev => ({ ...prev, [row.id]: e.target.value }))} placeholder="Example: Payment verified, Grand Test 2 unlocked / Question corrected" />
+          <div className="feedback-admin-actions">
+            <select value={row.status || 'new'} disabled={feedbackBusyId === row.id} onChange={e => updateFeedbackStatus(row, e.target.value)}>{FEEDBACK_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}</select>
+            <button className="btn indigo small-btn" disabled={feedbackBusyId === row.id} onClick={() => saveFeedbackAdminNote(row)}>Save Note</button>
+            {(row.category === 'Payment Error' || row.category === 'Tests') && <button className="btn primary small-btn" onClick={() => openUnlockFromFeedback(row)}>🔓 Unlock Access</button>}
+            {row.email && <a className="btn small-btn" href={'mailto:' + row.email + '?subject=' + encodeURIComponent('Re: Pro-NITTT Feedback - ' + (row.subject || row.category))}>Reply by Email</a>}
+            <button className="btn danger-btn small-btn" disabled={feedbackBusyId === row.id} onClick={() => deleteFeedback(row)}>Delete</button>
+          </div>
+        </article>
+      ))}</div> : <div className="card mastery-card"><span>💬</span><div><h3>No feedback in this filter</h3><p>Learners login ayyaka Feedback button nunchi submit cheste ikkada kanipistundi.</p></div></div>}
+    </>)
+    const unlockAccessSection = (<>
+      <div className="history-hero unlock-admin-hero">
+        <div><span className="banner-tag">ADMIN ACCESS CONTROL</span><h2>🔓 Unlock Learner Access</h2><p>Payment verified ayina, payment error vachina, leda support correction kosam learner ki Practice Quiz, Grand Test, Module Pack or All 8 Modules Pack direct ga unlock cheyyi.</p></div>
+        <button className="btn indigo" onClick={loadAdminData}>↻ Refresh Users & Access</button>
+      </div>
+      {unlockAuditError && <div className="warning-box">{unlockAuditError}</div>}
+      <div className="unlock-layout">
+        <section className="card unlock-panel">
+          <h3>1. Select Learner</h3>
+          <label>Search Name / Email / Mobile / College</label>
+          <input value={unlockSearch} onChange={e => setUnlockSearch(e.target.value)} placeholder="learner@gmail.com or name" />
+          <label>Learner</label>
+          <select value={unlockUserId} onChange={e => setUnlockUserId(e.target.value)}>
+            <option value="">Select learner ({unlockFilteredProfiles.length} found)</option>
+            {unlockProfile && !unlockFilteredProfiles.some(m => m.id === unlockProfile.id) && <option value={unlockProfile.id}>{unlockProfile.name || 'Learner'} - {unlockProfile.email}</option>}
+            {unlockFilteredProfiles.map(m => <option key={m.id} value={m.id}>{m.name || 'Technical Teacher'} - {m.email}{m.mobile ? ' - ' + m.mobile : ''}</option>)}
+          </select>
+          {unlockProfile ? <div className="unlock-learner-summary">
+            <strong>{unlockProfile.name || 'Technical Teacher'}</strong>
+            <span>{unlockProfile.email}</span>
+            <small>{[unlockProfile.mobile, unlockProfile.dept, unlockProfile.college, unlockProfile.city, unlockProfile.state].filter(Boolean).join(' • ') || 'Profile details not completed'}</small>
+          </div> : <p className="muted">First learner ni select cheyyi. Members tab nunchi kuda Manage Access click cheyyochu.</p>}
+          <h3 style={{ marginTop: 24 }}>Current Access ({unlockProfileAccess.length})</h3>
+          {unlockProfile && unlockProfileAccess.length ? <div className="unlock-current-list">{unlockProfileAccess.map(x => (
+            <div className="unlock-current-item" key={x.unlock_key}>
+              <div><strong>{unlockTitleForKey(x.unlock_key)}</strong><small>{x.unlock_key}{x.created_at ? ' • ' + formatDateTime(x.created_at) : ''}</small></div>
+              <button className="btn danger-btn small-btn" disabled={unlockBusy} onClick={() => revokeUnlockAccess(unlockProfile, x.unlock_key)}>Remove</button>
+            </div>
+          ))}</div> : <p className="muted">{unlockProfile ? 'Ee learner ki inka paid unlocks levu. Free Quiz 1 matrame open untundi.' : 'Learner select cheste current unlocks ikkada kanipistayi.'}</p>}
+        </section>
+        <section className="card unlock-panel">
+          <h3>2. Choose What to Unlock</h3>
+          <div className="unlock-type-grid">
+            <button type="button" className={unlockType === 'grand' ? 'active' : ''} onClick={() => setUnlockType('grand')}>🏆<strong>Grand Test</strong><small>One 100Qs set</small></button>
+            <button type="button" className={unlockType === 'quiz' ? 'active' : ''} onClick={() => setUnlockType('quiz')}>📝<strong>Practice Quiz</strong><small>One 20Qs quiz</small></button>
+            <button type="button" className={unlockType === 'module-pack' ? 'active' : ''} onClick={() => setUnlockType('module-pack')}>👑<strong>Module Pack</strong><small>Full module lifetime</small></button>
+            <button type="button" className={unlockType === 'all-pack' ? 'active' : ''} onClick={() => setUnlockType('all-pack')}>🌟<strong>All 8 Modules</strong><small>Complete lifetime pack</small></button>
+          </div>
+          {unlockType !== 'all-pack' && <><label>Module</label><select value={unlockModule} onChange={e => { setUnlockModule(Number(e.target.value)); setUnlockSetNo(1); setUnlockQuizNo(1) }}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select></>}
+          {unlockType === 'grand' && <><label>Grand Test Set</label><select value={unlockSetNo} onChange={e => setUnlockSetNo(Number(e.target.value))}>{Array.from({ length: Math.max(5, activeQuestionSets(unlockModule).length) }, (_, i) => i + 1).map(n => <option key={n} value={n}>Grand Test {n} - 100Qs{activeQuestionSets(unlockModule).some(set => set.set_no === n) ? ' (Uploaded)' : ' (Future / Coming Soon)'}</option>)}</select></>}
+          {unlockType === 'quiz' && <><label>Practice Quiz</label><select value={unlockQuizNo} onChange={e => setUnlockQuizNo(Number(e.target.value))}>{Array.from({ length: Math.max(5, activeQuestionSets(unlockModule).length * 5) }, (_, i) => i + 1).map(n => <option key={n} value={n}>Practice Quiz {n} - 20Qs (Grand Test {Math.ceil(n / 5)} Part {((n - 1) % 5) + 1})</option>)}</select></>}
+          <label>Reason</label>
+          <select value={unlockReason} onChange={e => setUnlockReason(e.target.value)}>
+            <option>Payment verified</option><option>Payment error resolved</option><option>Support / correction</option><option>Free promotional access</option><option>Admin correction</option>
+          </select>
+          <label>Admin Note (optional)</label>
+          <textarea rows="3" value={unlockNote} onChange={e => setUnlockNote(e.target.value)} placeholder="Example: UPI payment verified / Feedback issue resolved" />
+          <div className={unlockAlready ? 'warning-box' : 'success'}>
+            <strong>{unlockAlready ? 'Already unlocked: ' : 'Ready to unlock: '}{unlockPreviewTitle}</strong><br />
+            <small>{unlockProfile ? 'Learner: ' + (unlockProfile.name || unlockProfile.email) : 'Select learner first'} • Access key: {unlockPreviewKey}</small>
+          </div>
+          <button className="btn primary unlock-grant-btn" disabled={unlockBusy || !unlockProfile || unlockAlready} onClick={grantSelectedUnlock}>{unlockBusy ? 'Unlocking...' : unlockAlready ? '✅ Already Unlocked' : '🔓 Unlock for Learner'}</button>
+          <p className="muted">Unlock chesina tarvatha learner page refresh / re-login cheste access open avuthundi. Module Pack and All 8 Pack future Grand Tests ki kuda apply avuthayi.</p>
+        </section>
+      </div>
+      <h2 className="section-title">Recent Admin Unlock / Remove History</h2>
+      <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Date</th><th>Learner</th><th>Access</th><th>Action</th><th>Reason</th><th>Note</th><th>Admin</th></tr></thead>
+      <tbody>{adminUnlockGrants.slice(0, 50).map(x => <tr key={x.id}><td>{formatDateTime(x.created_at)}</td><td>{x.email || profileEmail(x.user_id)}</td><td><strong>{x.title || unlockTitleForKey(x.unlock_key)}</strong><br /><small>{x.unlock_key}</small></td><td><span className={'status-pill ' + (x.action === 'revoke' ? 'deleted' : 'active')}>{x.action}</span></td><td>{x.reason || '-'}</td><td>{x.note || '-'}</td><td>{x.granted_by || '-'}</td></tr>)}</tbody></table></div>
+      {!adminUnlockGrants.length && <p className="muted">Inka admin unlock history ledu. First unlock chesina tarvatha ikkada record avuthundi.</p>}</div>
+    </>)
     const adminStatsSection = (<>
       <div className="grid">
         <div className="card stat-card stat-1"><span>👥</span><h3>Total Users</h3><p>{adminProfiles.length}</p><small>{newToday} today • {newWeek} this week</small></div>
@@ -1089,6 +1468,8 @@ export default function App() {
         <div className="card stat-card stat-4"><span>💰</span><h3>Total Sales Value</h3><p>{money(unlockValue)}</p><small>Recorded payments: {money(recordedRevenue)} ({adminPayments.length})</small></div>
         <div className="card stat-card stat-2"><span>🏆</span><h3>Grand Test Attempts</h3><p>{grandAttempts}</p><small>Average score {avgScore}%</small></div>
         <div className="card stat-card stat-3"><span>🔓</span><h3>Total Unlocks</h3><p>{adminUnlocks.length}</p><small>Quizzes, Grand Tests and packs</small></div>
+        <div className="card stat-card stat-4 clickable-stat" onClick={() => setAdminTab('Feedback')}><span>💬</span><h3>Learner Feedback</h3><p>{feedbackNewCount} new</p><small>{adminFeedback.length} total • {feedbackPaymentCount} open payment errors</small></div>
+        <div className="card stat-card stat-1 clickable-stat" onClick={() => setAdminTab('Unlock Access')}><span>🔓</span><h3>Unlock Access</h3><p>Manage</p><small>Grand Tests, quizzes and packs</small></div>
       </div>
       <h2 className="section-title">Module-wise Statistics</h2>
       <div className="card"><div className="table-scroll"><table><thead><tr><th>Module</th><th>Active Users</th><th>Paid Users</th><th>Grand Sets</th><th>Quiz Unlocks</th><th>Grand Unlocks</th><th>Module Packs</th><th>Attempts</th><th>Avg Score</th><th>Revenue</th></tr></thead>
@@ -1200,7 +1581,7 @@ export default function App() {
           <h1>Admin Panel</h1>
           {message && <div className="success">{message}</div>}
           {error && <div className="error">{error}</div>}
-          <div className="tabs">{['Statistics', 'Upload Content', 'Upload History', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t}</button>)}</div>
+          <div className="tabs">{['Statistics', 'Upload Content', 'Upload History', 'Feedback', 'Unlock Access', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t === 'Feedback' && feedbackNewCount ? 'Feedback (' + feedbackNewCount + ' new)' : t}</button>)}</div>
 
           {adminTab === 'Statistics' && adminStatsSection}
           {adminTab === 'Upload Content' && (<>
@@ -1279,17 +1660,19 @@ export default function App() {
 
           {adminTab === 'Members' && <div className="card">
             <div className="row spread"><h3>Registered Members ({adminProfiles.length})</h3><button className="btn indigo" onClick={exportMembers}>Export CSV</button></div>
-            <div className="table-scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Mobile</th><th>Department</th><th>College</th><th>Paid Plan / Unlocks</th><th>Progress</th><th>Attempts</th></tr></thead>
+            <div className="table-scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Mobile</th><th>Department</th><th>College</th><th>Paid Plan / Unlocks</th><th>Progress</th><th>Attempts</th><th>Action</th></tr></thead>
             <tbody>{adminProfiles.map(m => {
               const at = adminAttempts.filter(a => a.user_id === m.id).map(a => ({ moduleId: a.module_id, type: a.type, quizNo: a.quiz_no }))
               const pr = adminProgress.find(p => p.user_id === m.id) || {}
               const data = { attempts: at, flashViewed: pr.flash_viewed || {}, resourcesViewed: pr.resources_viewed || [] }
               const prog = Math.round(MODULES.reduce((s, mod) => s + moduleProgress(data, mod.id), 0) / 8)
               const plans = adminUnlocks.filter(u => u.user_id === m.id).map(u => planLabel(u.unlock_key))
-              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{plans.length ? plans.join(', ') : 'Free'}</td><td>{prog}%</td><td>{at.length}</td></tr>
+              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{plans.length ? plans.join(', ') : 'Free'}</td><td>{prog}%</td><td>{at.length}</td><td><button className="btn indigo small-btn" onClick={() => openUnlockManager(m)}>🔓 Manage Access</button></td></tr>
             })}</tbody></table></div>
           </div>}
 
+          {adminTab === 'Feedback' && feedbackSection}
+          {adminTab === 'Unlock Access' && unlockAccessSection}
           {adminTab === 'Activities' && <div className="card"><h3>Member Activities</h3>
             {adminActivities.map((a, i) => <p key={i}><strong>{a.action}</strong> - {a.email} - {a.details} <span className="muted">{a.created_at ? new Date(a.created_at).toLocaleString() : ''}</span></p>)}
           </div>}
@@ -1319,6 +1702,7 @@ export default function App() {
       <div className="header-actions">
         {authLoading ? <span>Loading...</span> : member ? (<>
           <button className="btn ghost" onClick={() => setView('dashboard')}>Dashboard</button>
+          <button className="btn ghost" onClick={() => openFeedback()}>💬 Feedback</button>
           <button className="btn ghost" onClick={() => setView('profile')}>My Profile</button>
           <button className="btn primary" onClick={logout}>Logout</button>
         </>) : <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>}
@@ -1356,11 +1740,40 @@ export default function App() {
         <h2 className="section-title">All 8 NITTT Modules</h2>
         <p className="muted">MindMaps, FlashCards, CheatSheets, Summaries, PPTs, Practice Quizzes and Grand Tests for every module.</p>
         <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="topic-chips">{mod.topics.slice(0, 3).map(t => <span key={t}>{t}</span>)}</div><button className="btn indigo" onClick={() => openModule(mod)}>Open Module →</button></div>)}</div>
+        <section className="seo-section" aria-label="NITTT previous papers, old papers and mock tests">
+          <span className="banner-tag">NITTT EXAM PREPARATION</span>
+          <h2>NITTT Previous Papers Practice, Old Papers Pattern & Mock Tests for All 8 Modules</h2>
+          <p>Pro-NITTT helps Technical Teachers prepare for the AICTE NITTT 8 Modules with module-wise NITTT mock tests, previous papers and old papers pattern MCQs, previous year question practice, 20Qs Practice Quizzes and 5+ 100Qs Grand Tests per module.</p>
+          <div className="grid seo-grid">
+            <article className="card seo-card"><span>📄</span><h3>NITTT Previous Papers & Old Papers Practice</h3><p>Practice previous-paper style and old-paper pattern questions module-wise, understand repeated concepts and revise important topics with explanations.</p></article>
+            <article className="card seo-card"><span>📝</span><h3>NITTT Mock Tests for 8 Modules</h3><p>Attempt Module 1 to Module 8 mock tests in the NTA exam pattern: 100 MCQs, four options and full-module coverage in every Grand Test.</p></article>
+            <article className="card seo-card"><span>🏆</span><h3>5+ Grand Tests Per Module</h3><p>Every 100Qs Grand Test also gives five 20Qs Practice Quizzes, so you can learn in small steps and then test full-module readiness.</p></article>
+            <article className="card seo-card"><span>🎯</span><h3>Weak Topic Revision</h3><p>Wrong answers and weak topics return for focused practice with MindMaps, FlashCards, CheatSheets, Summaries, PPTs and podcasts.</p></article>
+          </div>
+          <div className="seo-module-links">
+            {MODULES.map(mod => <button key={mod.id} onClick={() => openModule(mod)}>Module {mod.id} Mock Test & Previous Papers Practice</button>)}
+          </div>
+          <div className="seo-faq">
+            <details><summary>Where can I practice NITTT previous papers and old papers questions?</summary><p>Pro-NITTT gives module-wise previous papers and old papers pattern MCQ practice through Practice Quizzes and 100Qs Grand Tests for all 8 NITTT modules.</p></details>
+            <details><summary>How many NITTT mock tests are available?</summary><p>Each module is designed for 5+ Grand Tests. Every Grand Test has 100 MCQs and also creates five 20Qs Practice Quizzes.</p></details>
+            <details><summary>Which NITTT modules are covered?</summary><p>Module 1 Orientation towards Technical Education, Module 2 Professional Ethics and Sustainability, Module 3 Communication Skills, Module 4 Instructional Planning and Delivery, Module 5 Technology Enabled Learning, Module 6 Student Assessment and Evaluation, Module 7 Creative Problem Solving and Research, and Module 8 Institutional Management.</p></details>
+            <details><summary>Is Pro-NITTT an official AICTE or NTA website?</summary><p>No. Pro-NITTT is an independent study companion for Technical Teachers and is not affiliated with AICTE, NITTT, NITTTR, NTA or the Ministry of Education.</p></details>
+          </div>
+        </section>
       </>)}
 
       {member && view === 'dashboard' && (<>
         <section className="dashboard-hero"><div><span className="banner-tag">MY LEARNING JOURNEY</span><h1>Welcome{member.name ? ', ' + member.name : ''}! 👋</h1><p>{member.email} - Keep learning, keep shining!</p></div><div className="hero-badge">{overall}%<span>Overall</span></div></section>
         <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Module {focusModule.id} tho start cheyyi 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
+        <section className="feedback-dashboard-card">
+          <div><span className="banner-tag">YOUR VOICE MATTERS</span><h2>💬 Feedback / Issue Unda?</h2><p>Content correction, test question issue, payment error or suggestion — submit cheyyi. Admin dashboard lo direct ga kanipistundi.</p></div>
+          <div className="feedback-quick-actions">
+            <button className="btn indigo" onClick={() => openFeedback({ category: 'Content', moduleId: focusModule.id, context: 'Dashboard - Content feedback' })}>📚 Content</button>
+            <button className="btn primary" onClick={() => openFeedback({ category: 'Tests', moduleId: focusModule.id, context: 'Dashboard - Tests feedback' })}>📝 Tests</button>
+            <button className="btn" onClick={() => openFeedback({ category: 'Payment Error', context: 'Dashboard - Payment error' })}>💳 Payment Error</button>
+          </div>
+          {myFeedback.length > 0 && <div className="my-feedback-list"><strong>My recent feedback</strong>{myFeedback.slice(0, 3).map(x => <p key={x.id}><span className={'status-pill feedback-' + (x.status || 'new')}>{feedbackStatusLabel(x.status)}</span> {feedbackCategoryLabel(x.category)} - {x.subject || x.message}</p>)}</div>}
+        </section>
         {weakTopicsSection}
         {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Department, college and mobile (optional) add cheyyi.</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
         <div className="grid">
@@ -1383,6 +1796,7 @@ export default function App() {
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All current + future Grand Tests • Unlimited attempts</div>
           : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
+        <div className="module-feedback-strip"><div><strong>💬 Ee module lo issue unda?</strong><span>Content, question, answer key or payment issue ni admin ki direct ga pampu.</span></div><div className="row"><button className="btn indigo small-btn" onClick={() => openFeedback({ category: activeTab === 'Practice Quizzes' || activeTab === 'Grand Test' ? 'Tests' : 'Content', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' ' + activeTab + ' feedback', context: 'Module ' + selectedModule.id + ' - ' + activeTab })}>Give Feedback</button><button className="btn small-btn" onClick={() => openFeedback({ category: 'Payment Error', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' payment issue', context: 'Module ' + selectedModule.id + ' payment' })}>Payment Error</button></div></div>
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
         {activeTab === 'MindMap' && <div className="card mindmap">
@@ -1505,6 +1919,7 @@ export default function App() {
         <button className="btn" onClick={() => setView(quiz.type === 'weak' ? 'dashboard' : 'module')}>{quiz.type === 'weak' ? 'Back to Dashboard' : 'Back to Module'}</button>
         <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) + ' (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (Grand Test ' + (quiz.setNo || Math.ceil(quiz.quizNo / 5)) + ', 20Qs)')}</h1>
         {quiz.type === 'weak' && <p className="muted">Wrong questions and weak topics will return again until you master them.</p>}
+        <div className="quiz-feedback-row"><span>Question / answer key lo tappu kanipinchinda?</span><button className="btn small-btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') })}>📝 Report Test Issue</button></div>
         {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span></div>}
         {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
           {q.options.map((opt, oi) => {
@@ -1516,7 +1931,7 @@ export default function App() {
           {quiz.submitted && q.explanation && <p className="muted">{q.explanation}</p>}
         </div>)}
         {!quiz.submitted ? <button className="btn primary" style={{ marginTop: 22, fontSize: 18 }} onClick={submitQuiz}>Submit Test</button>
-          : <div className="row" style={{ marginTop: 22 }}>{quiz.type === 'weak' && <button className="btn primary" onClick={() => startWeakPractice(quiz.moduleId, quiz.topic)}>🎯 Practice Weak Topics Again</button>}<button className="btn indigo" onClick={() => setView('dashboard')}>Go to Dashboard</button></div>}
+          : <div className="row" style={{ marginTop: 22 }}>{quiz.type === 'weak' && <button className="btn primary" onClick={() => startWeakPractice(quiz.moduleId, quiz.topic)}>🎯 Practice Weak Topics Again</button>}<button className="btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', rating: quiz.score / quiz.questions.length >= 0.8 ? 5 : 4, subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', message: 'My score: ' + quiz.score + '/' + quiz.questions.length + '\nFeedback: ', context: 'Test result - Module ' + (quiz.moduleId || 'All') + ' ' + quiz.type })}>💬 Give Test Feedback</button><button className="btn indigo" onClick={() => setView('dashboard')}>Go to Dashboard</button></div>}
       </>)}
 
       {member && view === 'profile' && (<>
@@ -1528,10 +1943,12 @@ export default function App() {
           ))}
           {error && <div className="error">{error}</div>}
           <button className="btn primary" style={{ marginTop: 20 }} onClick={saveProfile}>Save Profile</button>
+          <button className="btn indigo" style={{ marginTop: 20, marginLeft: 10 }} onClick={() => openFeedback({ context: 'My Profile' })}>💬 Give Feedback</button>
         </div>
       </>)}
     </main>
     <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><br /><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</p></footer>
-    {authModal}{paymentModal}
+    {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()}>💬 Feedback</button>}
+    {authModal}{paymentModal}{feedbackModal}
   </div>)
 }

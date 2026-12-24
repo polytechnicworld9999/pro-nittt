@@ -1,3 +1,40 @@
+# Pro-NITTT V8 - Feedback + Admin Unlock Access + SEO
+
+## V8 kottha features
+- Login ayyaka learner ki Header, Dashboard, Module page, Test result and floating **💬 Feedback** button kanipistundi.
+- Feedback types: **Content, Tests / Grand Tests, Payment Error, Technical Issue, Suggestion, Other**.
+- Learner module, rating, subject, mobile/WhatsApp and full issue details submit cheyyochu.
+- Payment modal lo **💳 Payment Issue? Give Feedback** shortcut undi. Plan and amount automatic ga feedback lo fill avuthayi.
+- Admin Dashboard lo kottha **Feedback** tab: total/new/payment errors, category/status/module filters, search, admin note, status change, email reply, CSV export and delete.
+- Admin Dashboard lo kottha **Unlock Access** tab: learner ni select chesi Practice Quiz, Grand Test, Module Pack or All 8 Modules Pack direct ga unlock/remove cheyyochu.
+- Payment Error feedback card lo **🔓 Unlock Access** click cheste aa learner, module and possible Grand Test/Quiz/Pack automatic ga select avuthayi.
+- Members table lo prathi learner ki **Manage Access** button undi.
+- Admin unlock/remove history reason and note tho save avuthundi.
+- SEO: title, description, keywords, Open Graph, Twitter card, structured data, FAQ schema, robots.txt, sitemap.xml, manifest and social preview image update chesamu.
+- Home page lo visible SEO section: **NITTT Previous Papers Practice, Old Papers Pattern & Mock Tests for All 8 Modules**.
+
+## V8 deployment order (important)
+1. Supabase > SQL Editor > New query.
+2. `supabase-update-v8-feedback-unlock.sql` full copy chesi **Run** cheyyi.
+3. Result lo `feedback`, `unlocks`, `unlock_grants` counts kanipinchali.
+4. GitHub repo lo V8 files upload/replace cheyyi. Especially `src/App.jsx`, `src/styles.css`, `index.html`, `package.json`, `public/robots.txt`, `public/sitemap.xml`, `public/manifest.json`, `public/og-image.png`, `public/icon-192.png`, `public/icon-512.png`.
+5. Vercel deploy complete ayyaka learner login tho Feedback submit chesi test cheyyi.
+6. https://pro-nittt.vercel.app/admin > Feedback tab lo message kanipinchali.
+7. Admin > Unlock Access lo nee test learner ki oka Grand Test unlock chesi, learner refresh chesi access open ayinda check cheyyi.
+
+## Google Search lo list avvalante
+Meta tags matrame first rank guarantee cheyyavu. Deploy tarvatha ee steps compulsory:
+1. Google Search Console open chesi `https://pro-nittt.vercel.app/` property add/verify cheyyi.
+2. Sitemaps section lo `sitemap.xml` submit cheyyi.
+3. URL Inspection lo home page URL petti **Request Indexing** click cheyyi.
+4. Search Console lo Coverage/Pages report lo indexing status check cheyyi.
+5. Site link ni college groups, Telegram/WhatsApp, YouTube description, blog/article and teacher communities lo share cheyyi. Quality backlinks ranking ki help avuthayi.
+6. Module-wise useful content and previous papers pattern practice regular ga update chesthu undu.
+
+> Keywords added: NITTT previous papers, NITTT old papers, NITTT previous year papers, NITTT PYQs, NITTT 8 modules, NITTT mock tests, NITTT online mock test, NITTT practice tests, NITTT Grand Tests, NITTT MCQs, NITTT question bank, Module 1-8 mock tests and previous papers.
+
+---
+
 # Pro-NITTT V7 - 5+ Grand Tests per Module
 
 ## V7 main rule
