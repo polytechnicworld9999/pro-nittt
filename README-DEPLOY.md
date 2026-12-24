@@ -1,3 +1,47 @@
+# Pro-NITTT V8.3 - Mobile PWA App Install
+
+## Avunu baby, mobile lo direct app laga vastundi
+Ee update tho Pro-NITTT proper **PWA (Progressive Web App)** ga ready ayyindi.
+- Mobile home screen meeda **Pro-NITTT icon** vastundi.
+- Icon tap cheste browser address bar lekunda **standalone app laga** open avuthundi.
+- Android Chrome lo browser support unte **Install App** button direct install prompt open chestundi.
+- iPhone Safari lo **Share > Add to Home Screen > Add** cheyyali.
+- Home page lo **Install App** button, page kinda footer lo **Install Pro-NITTT App** button add chesamu. Dashboard middle lo extra card pettaledu.
+- Already app nunchi open cheste footer lo **Pro-NITTT App Installed** ani kanipistundi.
+- Service worker add chesamu. Kani Supabase login, tests, payments, admin data cache cheyyadu; latest content kosam network-first ga work chestundi.
+- Internet matram kavali: Google login, tests, payments and latest module content online lone work avuthayi.
+
+## Deployment
+1. Ee V8.3 ki **kottha SQL ledu**.
+2. Changed-files zip lo unna files GitHub lo replace cheyyi: `index.html`, `package.json`, `vercel.json`, `README-DEPLOY.md`, `public/manifest.json`, `public/sw.js`, `src/App.jsx`, `src/main.jsx`, `src/styles.css`.
+3. Vercel deploy complete ayyaka mobile Chrome lo site open chesi okkasari refresh cheyyi.
+4. **Install App** button tap cheyyi. Direct prompt rakunte Chrome **⋮ menu > Install app / Add to Home screen** use cheyyi.
+5. iPhone ayithe Safari lo open chesi **Share > Add to Home Screen** cheyyi.
+6. Home screen icon nunchi open cheste address bar lekunda app laga ravali.
+
+---
+
+# Pro-NITTT V8.2 - English-Only UI + Clean Dashboard
+
+## Ee update lo em changes?
+- Learner pages motham **English-only wording**: Dashboard, Module page, Practice Quizzes, Grand Tests, Feedback form, Login, Profile and messages.
+- Admin pages lo kuda mixed Telugu wording ni English ki marchamu, so full site professional ga untundi.
+- Dashboard middle lo unna pedda **Feedback / Issue** card remove chesamu.
+- Feedback ippudu **top header button** and **bottom floating button** nunchi matrame open avuthundi. Module/test/payment daggara unna chinna contextual **Report Issue** options matrame unchamu, endukante avi module/test details automatic ga fill chestayi.
+- Learner submit chesina feedback status **My Profile > My Feedback** lo kanipistundi.
+- Recent Attempts empty unte clear English guidance kanipistundi.
+- Dashboard/Profile/Module page open ayinappudu page top nunchi start avuthundi.
+- Mobile header buttons and Today's 10-Minute Plan buttons clean ga arrange avuthayi.
+
+## Deployment
+1. Ee V8.2 ki **kottha SQL run cheyyalsina avasaram ledu**. V8 SQL already run chesi unte chalu.
+2. GitHub repo lo files replace cheyyi. Main ga `src/App.jsx`, `src/styles.css`, `package.json`, `README-DEPLOY.md`.
+3. Full zip upload chesthe anni files root lo undela chudu. `package.json` root lo undali.
+4. Vercel deploy complete ayyaka learner login tho Dashboard open chesi check cheyyi: middle Feedback card undakudadu, top and bottom Feedback buttons matrame undali.
+5. My Profile open chesi **My Feedback** section kanipistunda check cheyyi.
+
+---
+
 # Pro-NITTT V8 - Feedback + Admin Unlock Access + SEO
 
 ## V8 kottha features

@@ -219,6 +219,9 @@ export default function App() {
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false)
   const [feedbackError, setFeedbackError] = useState('')
   const [myFeedback, setMyFeedback] = useState([])
+  const [installPrompt, setInstallPrompt] = useState(null)
+  const [installHelpOpen, setInstallHelpOpen] = useState(false)
+  const [appInstalled, setAppInstalled] = useState(false)
   const [adminFeedback, setAdminFeedback] = useState([])
   const [feedbackTableError, setFeedbackTableError] = useState('')
   const [feedbackCategoryFilter, setFeedbackCategoryFilter] = useState('all')
@@ -273,6 +276,23 @@ export default function App() {
   useEffect(() => save('pronittt_questions_v2', bank), [bank])
   useEffect(() => save('pronittt_resources_v2', resourcesData), [resourcesData])
   useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [])
+  useEffect(() => {
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+    if (standalone) setAppInstalled(true)
+    const onBeforeInstallPrompt = event => { event.preventDefault(); setInstallPrompt(event) }
+    const onAppInstalled = () => { setAppInstalled(true); setInstallPrompt(null); setInstallHelpOpen(false) }
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+    window.addEventListener('appinstalled', onAppInstalled)
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt); window.removeEventListener('appinstalled', onAppInstalled) }
+  }, [])
+  async function installApp() {
+    if (appInstalled) return
+    if (!installPrompt) { setInstallHelpOpen(true); return }
+    installPrompt.prompt()
+    const choice = await installPrompt.userChoice.catch(() => null)
+    setInstallPrompt(null)
+    if (choice?.outcome === 'accepted') setAppInstalled(true)
+  }
 
   useEffect(() => { loadContent() }, [])
   async function loadContent() {
@@ -737,6 +757,7 @@ export default function App() {
     logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length)
     window.scrollTo(0, 0)
   }
+  useEffect(() => { window.scrollTo(0, 0) }, [view])
   useEffect(() => {
     if (view === 'profile' && member) setProfileForm({ name: member.name, mobile: member.mobile, dept: member.dept, college: member.college, city: member.city, state: member.state, exp: member.exp })
   }, [view, user?.id])
@@ -747,6 +768,13 @@ export default function App() {
     if (err) { setError(err.message); return }
     if (saved) setProfile(saved); setError(''); setMessage('Profile updated successfully.')
   }
+
+  async function loadMyFeedback() {
+    if (!supabase || !user) return
+    const { data, error: err } = await supabase.from('feedback').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10)
+    if (!err) setMyFeedback(data || [])
+  }
+  useEffect(() => { if (view === 'profile' && user) loadMyFeedback() }, [view, user?.id])
 
   function openFeedback(prefill = {}) {
     if (!member) { setAuthOpen(true); return }
@@ -789,7 +817,7 @@ export default function App() {
     }
     if (data) setMyFeedback(prev => [data, ...prev])
     setFeedbackOpen(false)
-    setMessage('Thank you! Your feedback is submitted successfully. Admin dashboard lo kanipistundi, we will check it soon. 💬')
+    setMessage('Thank you! Your feedback has been submitted successfully. We will review it soon. 💬')
     logActivity('Feedback submitted', feedbackForm.category + (row.module_id ? ' - Module ' + row.module_id : '') + ' - ' + row.subject)
   }
   async function refreshAdminFeedback() {
@@ -878,7 +906,7 @@ export default function App() {
     setAdminUnlocks(prev => [saved, ...prev.filter(x => !(x.user_id === profileRow.id && x.unlock_key === key))])
     await recordUnlockGrant(profileRow, key, 'grant', unlockReason, unlockNote)
     setUnlockBusy(false)
-    setMessage('✅ ' + title + ' unlocked for ' + (profileRow.name || profileRow.email) + '. Learner refresh / re-login cheste access kanipistundi.')
+    setMessage('✅ ' + title + ' unlocked for ' + (profileRow.name || profileRow.email) + '. The learner can refresh the page or sign in again to see the access.')
     logActivity('Admin unlocked access', title + ' for ' + (profileRow.email || profileRow.id) + ' - ' + unlockReason)
   }
   async function revokeUnlockAccess(profileRow, unlockKey) {
@@ -1025,7 +1053,7 @@ export default function App() {
       common: set.questions.filter(q => newKeys.has(questionKey(moduleId, q))).length
     })).sort((a, b) => b.common - a.common)
     const overlap = overlaps[0] || { setNo: 0, common: 0 }
-    if (overlap.common >= 90 && overlap.setNo !== setNo) errors.push('Ee CSV lo ' + overlap.common + ' questions already Grand Test ' + overlap.setNo + ' lo unnayi. Duplicate Grand Test create avvadu; kottha 100Qs set upload cheyyi.')
+    if (overlap.common >= 90 && overlap.setNo !== setNo) errors.push('This CSV has ' + overlap.common + ' questions already present in Grand Test ' + overlap.setNo + '. A duplicate Grand Test cannot be created. Please upload a new 100-question set.')
     const topicsCovered = new Set(questions.map((q, i) => q.topic || questionTopic(q, moduleId, i))).size
     const range = practiceRange(setNo)
     setPendingMismatchConfirm(false)
@@ -1107,7 +1135,7 @@ export default function App() {
     const historyWarning = archiveError || recordError
     if (type === 'questions') {
       const range = practiceRange(publishedSetNo)
-      setMessage('Module ' + pending.moduleId + ' Grand Test ' + publishedSetNo + ' published successfully. Practice Quiz ' + range[0] + ' to ' + range[1] + ' created. Previous Grand Tests remain active, replace avvaledu.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
+      setMessage('Module ' + pending.moduleId + ' Grand Test ' + publishedSetNo + ' published successfully. Practice Quiz ' + range[0] + ' to ' + range[1] + ' created. Previous Grand Tests remain active and were not replaced.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
       logActivity('Grand Test published', 'Module ' + pending.moduleId + ' Grand Test ' + publishedSetNo)
     } else {
       setMessage('Module ' + pending.moduleId + ' ' + RESOURCE_LABELS[type] + ' published successfully.' + (historyWarning ? ' History warning: ' + historyWarning + ' Run supabase-update-v7-multi-grand-tests.sql.' : ' Upload History updated.'))
@@ -1250,11 +1278,25 @@ export default function App() {
     </section>
   )
 
+  const installHelpModal = installHelpOpen && (
+    <div className="modal-bg" onClick={() => setInstallHelpOpen(false)}><div className="modal install-modal" onClick={e => e.stopPropagation()}>
+      <button className="modal-close" onClick={() => setInstallHelpOpen(false)} aria-label="Close install help">×</button>
+      <div className="install-app-icon">📱</div>
+      <h2>Install Pro-NITTT App</h2>
+      <p className="muted">Add Pro-NITTT to your mobile home screen. It will open like a regular app, without the browser address bar.</p>
+      <div className="install-steps">
+        <section><h3>Android Chrome</h3><ol><li>Tap the <strong>⋮ menu</strong> in Chrome.</li><li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li><li>Tap <strong>Install</strong> or <strong>Add</strong>.</li></ol></section>
+        <section><h3>iPhone Safari</h3><ol><li>Tap the <strong>Share</strong> button.</li><li>Select <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol></section>
+      </div>
+      <p className="install-note">Internet is required for Google sign-in, tests, payments and the latest module content.</p>
+      <button className="btn indigo" style={{ width: '100%' }} onClick={() => setInstallHelpOpen(false)}>Got It</button>
+    </div></div>
+  )
   const authModal = authOpen && !user && (
     <div className="modal-bg"><div className="modal">
       <button className="close" onClick={() => setAuthOpen(false)}>x</button>
       <h2>Welcome to Pro-NITTT</h2>
-      <p className="muted">Login with your Google mail. First time ayithe automatic ga registration avuthundi.</p>
+      <p className="muted">Sign in with your Google account. Your Pro-NITTT account will be created automatically the first time.</p>
       <button className="btn indigo" style={{ width: '100%', marginTop: 16, fontSize: 17, padding: 15 }} onClick={signInGoogle}>Continue with Google</button>
       <p className="muted" style={{ textAlign: 'center' }}>or</p>
       <label>Email login link</label>
@@ -1284,7 +1326,7 @@ export default function App() {
       <button className="close" onClick={() => setFeedbackOpen(false)}>x</button>
       <span className="banner-tag">LEARNER FEEDBACK</span>
       <h2>💬 Give Feedback</h2>
-      <p className="muted">Content, Tests, Payment Error, technical issue or suggestion — ikkada submit cheyyi. Feedback direct ga Admin Dashboard lo kanipistundi.</p>
+      <p className="muted">Submit a content correction, test issue, payment error, technical issue or suggestion. Your feedback will appear directly in the Admin Dashboard.</p>
       <label>Feedback Type</label>
       <div className="feedback-category-grid">{FEEDBACK_CATEGORIES.map(c => <button type="button" key={c.value} className={'feedback-category' + (feedbackForm.category === c.value ? ' active' : '')} onClick={() => setFeedbackForm({ ...feedbackForm, category: c.value })}>{c.label}</button>)}</div>
       <div className="feedback-form-grid">
@@ -1296,7 +1338,7 @@ export default function App() {
       <label>Subject</label>
       <input value={feedbackForm.subject} onChange={e => setFeedbackForm({ ...feedbackForm, subject: e.target.value })} placeholder="Example: Module 4 Grand Test 2 question correction" />
       <label>Feedback / Issue Details *</label>
-      <textarea rows="6" value={feedbackForm.message} onChange={e => setFeedbackForm({ ...feedbackForm, message: e.target.value })} placeholder={feedbackForm.category === 'Payment Error' ? 'Payment amount, UPI transaction ID / UTR, date/time and issue details ikkada rayi...' : 'Mee feedback clear ga ikkada rayi...'} />
+      <textarea rows="6" value={feedbackForm.message} onChange={e => setFeedbackForm({ ...feedbackForm, message: e.target.value })} placeholder={feedbackForm.category === 'Payment Error' ? 'Enter the payment amount, UPI transaction ID / UTR, date, time and issue details...' : 'Write your feedback clearly here...'} />
       <p className="muted feedback-context">Submitting as <strong>{member.name || member.email}</strong> • {member.email}{feedbackForm.context ? ' • ' + feedbackForm.context : ''}</p>
       {feedbackError && <div className="error">{feedbackError}</div>}
       {feedbackTableError && <div className="warning-box">{feedbackTableError}</div>}
@@ -1358,7 +1400,7 @@ export default function App() {
     const unlockAlready = Boolean(unlockProfile && adminUnlocks.some(x => x.user_id === unlockProfile.id && x.unlock_key === unlockPreviewKey))
     const feedbackSection = (<>
       <div className="history-hero feedback-admin-hero">
-        <div><span className="banner-tag">V8 LEARNER FEEDBACK</span><h2>💬 Feedback Inbox</h2><p>Content, Tests, Payment Error, technical issues and suggestions anni ikkade kanipistayi. Payment error ayithe direct ga learner ki Grand Test / Module Pack unlock cheyyochu.</p></div>
+        <div><span className="banner-tag">V8 LEARNER FEEDBACK</span><h2>💬 Feedback Inbox</h2><p>All content, test, payment, technical and suggestion feedback appears here. For a payment error, you can unlock a Grand Test or Module Pack directly for the learner.</p></div>
         <div className="row"><button className="btn indigo" onClick={refreshAdminFeedback}>↻ Refresh Feedback</button><button className="btn" onClick={exportFeedback}>Export CSV</button></div>
       </div>
       {feedbackTableError && <div className="error">{feedbackTableError}</div>}
@@ -1398,11 +1440,11 @@ export default function App() {
             <button className="btn danger-btn small-btn" disabled={feedbackBusyId === row.id} onClick={() => deleteFeedback(row)}>Delete</button>
           </div>
         </article>
-      ))}</div> : <div className="card mastery-card"><span>💬</span><div><h3>No feedback in this filter</h3><p>Learners login ayyaka Feedback button nunchi submit cheste ikkada kanipistundi.</p></div></div>}
+      ))}</div> : <div className="card mastery-card"><span>💬</span><div><h3>No feedback in this filter</h3><p>Feedback submitted by signed-in learners will appear here.</p></div></div>}
     </>)
     const unlockAccessSection = (<>
       <div className="history-hero unlock-admin-hero">
-        <div><span className="banner-tag">ADMIN ACCESS CONTROL</span><h2>🔓 Unlock Learner Access</h2><p>Payment verified ayina, payment error vachina, leda support correction kosam learner ki Practice Quiz, Grand Test, Module Pack or All 8 Modules Pack direct ga unlock cheyyi.</p></div>
+        <div><span className="banner-tag">ADMIN ACCESS CONTROL</span><h2>🔓 Unlock Learner Access</h2><p>Unlock a Practice Quiz, Grand Test, Module Pack or All 8 Modules Pack directly for a learner after payment verification, a payment error or a support correction.</p></div>
         <button className="btn indigo" onClick={loadAdminData}>↻ Refresh Users & Access</button>
       </div>
       {unlockAuditError && <div className="warning-box">{unlockAuditError}</div>}
@@ -1421,14 +1463,14 @@ export default function App() {
             <strong>{unlockProfile.name || 'Technical Teacher'}</strong>
             <span>{unlockProfile.email}</span>
             <small>{[unlockProfile.mobile, unlockProfile.dept, unlockProfile.college, unlockProfile.city, unlockProfile.state].filter(Boolean).join(' • ') || 'Profile details not completed'}</small>
-          </div> : <p className="muted">First learner ni select cheyyi. Members tab nunchi kuda Manage Access click cheyyochu.</p>}
+          </div> : <p className="muted">Select a learner first. You can also click Manage Access from the Members tab.</p>}
           <h3 style={{ marginTop: 24 }}>Current Access ({unlockProfileAccess.length})</h3>
           {unlockProfile && unlockProfileAccess.length ? <div className="unlock-current-list">{unlockProfileAccess.map(x => (
             <div className="unlock-current-item" key={x.unlock_key}>
               <div><strong>{unlockTitleForKey(x.unlock_key)}</strong><small>{x.unlock_key}{x.created_at ? ' • ' + formatDateTime(x.created_at) : ''}</small></div>
               <button className="btn danger-btn small-btn" disabled={unlockBusy} onClick={() => revokeUnlockAccess(unlockProfile, x.unlock_key)}>Remove</button>
             </div>
-          ))}</div> : <p className="muted">{unlockProfile ? 'Ee learner ki inka paid unlocks levu. Free Quiz 1 matrame open untundi.' : 'Learner select cheste current unlocks ikkada kanipistayi.'}</p>}
+          ))}</div> : <p className="muted">{unlockProfile ? 'This learner has no paid unlocks yet. Only free Practice Quiz 1 is open.' : 'Select a learner to view current unlocks here.'}</p>}
         </section>
         <section className="card unlock-panel">
           <h3>2. Choose What to Unlock</h3>
@@ -1452,13 +1494,13 @@ export default function App() {
             <small>{unlockProfile ? 'Learner: ' + (unlockProfile.name || unlockProfile.email) : 'Select learner first'} • Access key: {unlockPreviewKey}</small>
           </div>
           <button className="btn primary unlock-grant-btn" disabled={unlockBusy || !unlockProfile || unlockAlready} onClick={grantSelectedUnlock}>{unlockBusy ? 'Unlocking...' : unlockAlready ? '✅ Already Unlocked' : '🔓 Unlock for Learner'}</button>
-          <p className="muted">Unlock chesina tarvatha learner page refresh / re-login cheste access open avuthundi. Module Pack and All 8 Pack future Grand Tests ki kuda apply avuthayi.</p>
+          <p className="muted">After unlocking, the learner can refresh the page or sign in again to access it. Module Pack and All 8 Modules Pack also apply to future Grand Tests.</p>
         </section>
       </div>
       <h2 className="section-title">Recent Admin Unlock / Remove History</h2>
       <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Date</th><th>Learner</th><th>Access</th><th>Action</th><th>Reason</th><th>Note</th><th>Admin</th></tr></thead>
       <tbody>{adminUnlockGrants.slice(0, 50).map(x => <tr key={x.id}><td>{formatDateTime(x.created_at)}</td><td>{x.email || profileEmail(x.user_id)}</td><td><strong>{x.title || unlockTitleForKey(x.unlock_key)}</strong><br /><small>{x.unlock_key}</small></td><td><span className={'status-pill ' + (x.action === 'revoke' ? 'deleted' : 'active')}>{x.action}</span></td><td>{x.reason || '-'}</td><td>{x.note || '-'}</td><td>{x.granted_by || '-'}</td></tr>)}</tbody></table></div>
-      {!adminUnlockGrants.length && <p className="muted">Inka admin unlock history ledu. First unlock chesina tarvatha ikkada record avuthundi.</p>}</div>
+      {!adminUnlockGrants.length && <p className="muted">No admin unlock history yet. The first unlock will be recorded here.</p>}</div>
     </>)
     const adminStatsSection = (<>
       <div className="grid">
@@ -1509,15 +1551,15 @@ export default function App() {
     }
     const uploadHistorySection = (<>
       <div className="history-hero">
-        <div><span className="banner-tag">V7 MULTI GRAND TESTS</span><h2>🗂️ Upload History & Tracker</h2><p>Each 100Qs CSV is one separate Grand Test. Grand Test 1, 2, 3, 4, 5+ anni active ga untayi. Okka set delete/replace chesina migatha sets safe.</p></div>
+        <div><span className="banner-tag">V7 MULTI GRAND TESTS</span><h2>🗂️ Upload History & Tracker</h2><p>Each 100-question CSV is one separate Grand Test. Grand Tests 1, 2, 3, 4, 5 and more remain active. Deleting or replacing one set does not affect the other sets.</p></div>
         <button className="btn indigo" disabled={historyBusy} onClick={async () => { setHistoryBusy(true); await loadContent(); await refreshUploadHistory(); setHistoryBusy(false); setMessage('Upload History refreshed.') }}>{historyBusy ? 'Refreshing...' : '↻ Refresh Tracker'}</button>
       </div>
       {uploadHistoryError && <div className="error">{uploadHistoryError}</div>}{questionSetsError && <div className="error">{questionSetsError}</div>}
       <div className="grid history-stats">
         <div className="card stat-card stat-1"><span>🗂️</span><h3>Total Versions</h3><p>{allVersionRows.length}</p><small>All recorded uploads</small></div>
-        <div className="card stat-card stat-3"><span>✅</span><h3>Active Uploads</h3><p>{allActiveUploads.length}</p><small>Learners ki ippudu kanipinchevi</small></div>
-        <div className="card stat-card stat-4"><span>🔁</span><h3>Replaced</h3><p>{replacedCount}</p><small>Old versions, restore cheyyochu</small></div>
-        <div className="card stat-card stat-2"><span>🗑️</span><h3>Deleted</h3><p>{deletedCount}</p><small>Learner side nunchi removed</small></div>
+        <div className="card stat-card stat-3"><span>✅</span><h3>Active Uploads</h3><p>{allActiveUploads.length}</p><small>Currently visible to learners</small></div>
+        <div className="card stat-card stat-4"><span>🔁</span><h3>Replaced</h3><p>{replacedCount}</p><small>Old versions can be restored</small></div>
+        <div className="card stat-card stat-2"><span>🗑️</span><h3>Deleted</h3><p>{deletedCount}</p><small>Removed from the learner side</small></div>
       </div>
       <p className="muted"><strong>Last upload:</strong> {lastUpload ? 'Module ' + lastUpload.module_id + ' • ' + (lastUpload.resource_type === 'questions' ? 'Grand Test ' + historySetNo(lastUpload) : RESOURCE_LABELS[lastUpload.resource_type]) + ' • ' + lastUpload.file_name + ' • ' + formatDateTime(lastUpload.created_at) : 'No uploads yet'}</p>
       <div className="card history-filters">
@@ -1538,7 +1580,7 @@ export default function App() {
         <td><span className="status-pill active">Active</span></td>
         <td><div className="history-actions">{replaceControl(row)}<button className="btn danger-btn small-btn" disabled={historyBusy} onClick={() => setDeleteTarget(row)}>Delete</button></div></td>
       </tr>)}</tbody></table></div>
-      {!filteredActiveUploads.length && <p className="muted">Ee filter ki active uploads levu.</p>}</div>
+      {!filteredActiveUploads.length && <p className="muted">No active uploads match this filter.</p>}</div>
 
       <h2 className="section-title">🕘 Full Upload History ({filteredHistoryRows.length})</h2>
       <div className="card"><div className="table-scroll"><table className="history-table"><thead><tr><th>Module</th><th>Resource</th><th>File Name</th><th>Items / Counts</th><th>Uploaded</th><th>Last Action</th><th>Status</th><th>Action</th></tr></thead>
@@ -1552,8 +1594,8 @@ export default function App() {
         <td><span className={'status-pill ' + row.status}>{row.status}</span></td>
         <td>{row.status !== 'active' && !row.existing && row.has_snapshot ? <button className="btn indigo small-btn" disabled={historyBusy} onClick={() => restoreUpload(row)}>Restore</button> : <span className="muted">-</span>}</td>
       </tr>)}</tbody></table></div>
-      {!filteredHistoryRows.length && <p className="muted">Ee filter ki history rows levu.</p>}
-      <p className="muted">Grand Test set delete cheste aa set matrame learner side nunchi pothundi, migatha Grand Tests active ga untayi. Snapshot history lo untundi kabatti tappu ga delete ayithe Restore cheyyochu.</p></div>
+      {!filteredHistoryRows.length && <p className="muted">No history records match this filter.</p>}
+      <p className="muted">Deleting a Grand Test set removes only that set from the learner side. Other Grand Tests remain active. A snapshot stays in history, so an accidental deletion can be restored.</p></div>
     </>)
     const adminQuestionSets = activeQuestionSets(adminModule)
     const adminNextSetNo = nextQuestionSetNo(adminModule)
@@ -1594,8 +1636,8 @@ export default function App() {
             <div className="grid" style={{ marginTop: 16 }}>
               <div className="card">
                 <h3>1. Add Grand Test CSV Set (100Qs)</h3>
-                <p className="muted">File name example: M{adminModule}_Set{adminNextSetNo}_Questions.csv<br /><strong>Current: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions</strong><br />Next upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}. Patha Grand Tests replace avvavu.</p>
-                <p className="muted">Exactly 100Qs, module topics anni cover ayyela. Columns: question, optionA, optionB, optionC, optionD, answer, explanation, topic (optional)</p>
+                <p className="muted">File name example: M{adminModule}_Set{adminNextSetNo}_Questions.csv<br /><strong>Current: {adminQuestionSets.length} Grand Test{adminQuestionSets.length === 1 ? '' : 's'} • {adminQuestionSets.reduce((sum, set) => sum + set.questions.length, 0)} questions</strong><br />Next upload = <strong>Grand Test {adminNextSetNo}</strong> + Practice Quiz {adminNextRange[0]}-{adminNextRange[1]}. Previous Grand Tests will not be replaced.</p>
+                <p className="muted">Exactly 100 questions covering all module topics. Columns: question, optionA, optionB, optionC, optionD, answer, explanation, topic (optional)</p>
                 {questionSetsError && <div className="error">{questionSetsError}</div>}
                 <input type="file" accept=".csv" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) parseQuestionsFile(file) }} />
               </div>
@@ -1616,7 +1658,7 @@ export default function App() {
                 <label>Audio File</label>
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) selectPodcastFile(file) }} />
                 {podcastFile && <div className="success">Selected: {podcastFile.name} - {formatBytes(podcastFile.size)}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
-                {podcastFile && detectFileModule(podcastFile.name) && detectFileModule(podcastFile.name) !== adminModule && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> File name Module {detectFileModule(podcastFile.name)} la undi, kani selected Module {adminModule}.<label className="check-label"><input type="checkbox" checked={podcastMismatchConfirm} onChange={e => setPodcastMismatchConfirm(e.target.checked)} /> Avunu, ee file Module {adminModule} ke correct. Publish cheyyi.</label></div>}
+                {podcastFile && detectFileModule(podcastFile.name) && detectFileModule(podcastFile.name) !== adminModule && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> The file name looks like Module {detectFileModule(podcastFile.name)}, but Module {adminModule} is selected.<label className="check-label"><input type="checkbox" checked={podcastMismatchConfirm} onChange={e => setPodcastMismatchConfirm(e.target.checked)} /> Yes, this file is correct for Module {adminModule}. Publish it.</label></div>}
                 {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls preload="metadata" src={podcasts[adminModule].audio_url} />}
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn primary" disabled={podcastUploading} onClick={publishPodcast}>{podcastUploading ? 'Uploading Podcast...' : podcasts[adminModule] && !podcastFile ? 'Update Podcast Details' : 'Upload & Publish Podcast'}</button>
@@ -1626,7 +1668,7 @@ export default function App() {
             </div>
             <div className="card" style={{ marginTop: 16 }}>
               <div className="row spread"><h3>🏆 Module {adminModule} Grand Test Sets ({adminQuestionSets.length} / 5+)</h3><span className="count-badge">All modules total: {totalGrandSets} Grand Tests</span></div>
-              <p className="muted">Prathi set separate. Replace/Delete aa set ki matrame. Kottha CSV upload cheste next Grand Test create avuthundi.</p>
+              <p className="muted">Every set is separate. Replace or Delete applies only to that set. Uploading a new CSV creates the next Grand Test.</p>
               {adminQuestionSets.length ? <div className="grid">{adminQuestionSets.map(set => {
                 const target = activeUploadFor(adminModule, 'questions', uploadHistory, set.set_no)
                 const range = practiceRange(set.set_no)
@@ -1638,17 +1680,17 @@ export default function App() {
                     <button className="btn danger-btn small-btn" disabled={historyBusy || !target} onClick={() => setDeleteTarget(target)}>Delete This Set</button>
                   </div>
                 </div>
-              })}</div> : <p className="muted">Inka Grand Test sets levu. First 100Qs CSV upload cheste Grand Test 1 create avuthundi.</p>}
-              {adminQuestionSets.length < 5 && <div className="success" style={{ marginTop: 14 }}>Target: Module {adminModule} ki inka {5 - adminQuestionSets.length} kottha 100Qs CSV set{5 - adminQuestionSets.length === 1 ? '' : 's'} upload cheste 5 Grand Tests complete avuthayi. Tarvatha kuda 6, 7, 8... add cheyyochu.</div>}
+              })}</div> : <p className="muted">No Grand Test sets yet. Upload the first 100-question CSV to create Grand Test 1.</p>}
+              {adminQuestionSets.length < 5 && <div className="success" style={{ marginTop: 14 }}>Target: Upload {5 - adminQuestionSets.length} more 100-question CSV set{5 - adminQuestionSets.length === 1 ? '' : 's'} for Module {adminModule} to complete 5 Grand Tests. You can then add Grand Tests 6, 7, 8 and more.</div>}
             </div>
             {pending && <div className="card" style={{ marginTop: 16 }}>
               <div className="publish-module-banner">Publishing to <strong>MODULE {pending.moduleId}</strong><span>{MODULES[pending.moduleId - 1]?.name}{pending.type === 'questions' ? (pending.replaceSetNo ? ' • Replace Grand Test ' + pending.replaceSetNo + ' only' : ' • New Grand Test ' + pending.setNo) : ''}</span></div>
               <h3>Preview - Module {pending.moduleId} {pending.type === 'questions' ? (pending.replaceSetNo ? 'Replace Grand Test ' + pending.replaceSetNo : 'New Grand Test ' + pending.setNo) : 'Resources Excel'}</h3>
               <p className="muted">File: {pending.fileName}</p>
-              {pending.detectedModule && pending.detectedModule !== pending.moduleId && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> File name Module {pending.detectedModule} la undi, kani selected Module {pending.moduleId}.<label className="check-label"><input type="checkbox" checked={pendingMismatchConfirm} onChange={e => setPendingMismatchConfirm(e.target.checked)} /> Avunu, ee file Module {pending.moduleId} ke correct. Publish cheyyi.</label></div>}
+              {pending.detectedModule && pending.detectedModule !== pending.moduleId && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> The file name looks like Module {pending.detectedModule}, but Module {pending.moduleId} is selected.<label className="check-label"><input type="checkbox" checked={pendingMismatchConfirm} onChange={e => setPendingMismatchConfirm(e.target.checked)} /> Yes, this file is correct for Module {pending.moduleId}. Publish it.</label></div>}
               {Object.entries(pending.counts).map(([k, v]) => <p key={k}><strong>{k}:</strong> {v}</p>)}
               {pending.errors.length > 0 ? <div className="error">{pending.errors.map((e, i) => <div key={i}>{e}</div>)}</div>
-                : <div className="success">No errors. Ready to publish. {pending.type === 'questions' ? (pending.replaceSetNo ? 'Only Grand Test ' + pending.replaceSetNo + ' will replace. Other Grand Tests remain active.' : 'Grand Test ' + pending.setNo + ' will be added. Previous Grand Tests remain active, replace avvavu.') : 'Only Module ' + pending.moduleId + ' resources will update.'}</div>}
+                : <div className="success">No errors. Ready to publish. {pending.type === 'questions' ? (pending.replaceSetNo ? 'Only Grand Test ' + pending.replaceSetNo + ' will replace. Other Grand Tests remain active.' : 'Grand Test ' + pending.setNo + ' will be added. Previous Grand Tests remain active and will not be replaced.') : 'Only Module ' + pending.moduleId + ' resources will update.'}</div>}
               <div className="row" style={{ marginTop: 16 }}>
                 <button className="btn primary" disabled={pending.errors.length > 0 || (pending.detectedModule && pending.detectedModule !== pending.moduleId && !pendingMismatchConfirm)} onClick={publishPending}>{pending.type === 'questions' ? (pending.replaceSetNo ? 'Replace Grand Test ' + pending.replaceSetNo : 'Publish as Grand Test ' + pending.setNo) : 'Publish Module ' + pending.moduleId}</button>
                 <button className="btn" onClick={() => { setPending(null); setPendingMismatchConfirm(false) }}>Cancel</button>
@@ -1685,7 +1727,7 @@ export default function App() {
               <p><strong>File:</strong> {deleteTarget.file_name}</p>
               <p><strong>Items:</strong> {countsText(deleteTarget)}</p>
             </div>
-            <div className="warning-box">{deleteTarget.resource_type === 'questions' ? 'Grand Test ' + historySetNo(deleteTarget) + ' matrame learner side nunchi remove avuthundi. Migatha Grand Tests active ga untayi.' : 'Ee content learner side nunchi immediate ga remove avuthundi.'} History lo <strong>Deleted</strong> ani save avuthundi. Tappu ga delete ayithe Upload History nunchi Restore cheyyochu.</div>
+            <div className="warning-box">{deleteTarget.resource_type === 'questions' ? 'Only Grand Test ' + historySetNo(deleteTarget) + ' will be removed from the learner side. Other Grand Tests will remain active.' : 'This content will be removed from the learner side immediately.'} It will be saved as <strong>Deleted</strong> in history. If deleted by mistake, restore it from Upload History.</div>
             <div className="row" style={{ marginTop: 18 }}>
               <button className="btn danger-btn" disabled={historyBusy} onClick={() => deleteActiveUpload(deleteTarget)}>{historyBusy ? 'Deleting...' : 'Yes, Delete from Learner Side'}</button>
               <button className="btn" disabled={historyBusy} onClick={() => setDeleteTarget(null)}>Cancel</button>
@@ -1699,10 +1741,10 @@ export default function App() {
   return (<div>{musicButton}
     <header className="header">
       <button className="logo" onClick={() => setView(member ? 'dashboard' : 'home')}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button>
-      <div className="header-actions">
+      <div className={"header-actions" + (member ? " learner-header-actions" : "")}>
         {authLoading ? <span>Loading...</span> : member ? (<>
           <button className="btn ghost" onClick={() => setView('dashboard')}>Dashboard</button>
-          <button className="btn ghost" onClick={() => openFeedback()}>💬 Feedback</button>
+          <button className="btn ghost" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>
           <button className="btn ghost" onClick={() => setView('profile')}>My Profile</button>
           <button className="btn primary" onClick={logout}>Logout</button>
         </>) : <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>}
@@ -1727,7 +1769,7 @@ export default function App() {
             <button onClick={() => setBannerIdx((bannerIdx + 1) % BANNERS.length)}>Next</button><span>{bannerIdx + 1} / {BANNERS.length}</span>
           </div>
         </section>
-        {!member && <button className="btn primary" style={{ marginTop: 20, fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>}
+        {!member && <div className="home-cta-row"><button className="btn primary" style={{ fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>{!appInstalled && <button className="btn install-app-btn" onClick={installApp}>📱 Install App</button>}</div>}
         <section className="feature-strip">
           <div className="feature-card color-2"><span>🌳</span><h3>See the Full Picture</h3><p>Tree MindMaps open branch by branch.</p></div>
           <div className="feature-card color-4"><span>🃏</span><h3>Revise in Minutes</h3><p>Colourful FlashCards and CheatSheets.</p></div>
@@ -1764,18 +1806,9 @@ export default function App() {
 
       {member && view === 'dashboard' && (<>
         <section className="dashboard-hero"><div><span className="banner-tag">MY LEARNING JOURNEY</span><h1>Welcome{member.name ? ', ' + member.name : ''}! 👋</h1><p>{member.email} - Keep learning, keep shining!</p></div><div className="hero-badge">{overall}%<span>Overall</span></div></section>
-        <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Module {focusModule.id} tho start cheyyi 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
-        <section className="feedback-dashboard-card">
-          <div><span className="banner-tag">YOUR VOICE MATTERS</span><h2>💬 Feedback / Issue Unda?</h2><p>Content correction, test question issue, payment error or suggestion — submit cheyyi. Admin dashboard lo direct ga kanipistundi.</p></div>
-          <div className="feedback-quick-actions">
-            <button className="btn indigo" onClick={() => openFeedback({ category: 'Content', moduleId: focusModule.id, context: 'Dashboard - Content feedback' })}>📚 Content</button>
-            <button className="btn primary" onClick={() => openFeedback({ category: 'Tests', moduleId: focusModule.id, context: 'Dashboard - Tests feedback' })}>📝 Tests</button>
-            <button className="btn" onClick={() => openFeedback({ category: 'Payment Error', context: 'Dashboard - Payment error' })}>💳 Payment Error</button>
-          </div>
-          {myFeedback.length > 0 && <div className="my-feedback-list"><strong>My recent feedback</strong>{myFeedback.slice(0, 3).map(x => <p key={x.id}><span className={'status-pill feedback-' + (x.status || 'new')}>{feedbackStatusLabel(x.status)}</span> {feedbackCategoryLabel(x.category)} - {x.subject || x.message}</p>)}</div>}
-        </section>
+        <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Start with Module {focusModule.id} 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
         {weakTopicsSection}
-        {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Department, college and mobile (optional) add cheyyi.</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
+        {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Add your department, college and mobile number (optional).</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
         <div className="grid">
           <div className="card stat-card stat-1"><span>🎯</span><h3>Overall Learning</h3><p>{overall}%</p><div className="progress"><div style={{ width: overall + '%' }} /></div></div>
           <div className="card stat-card stat-2"><span>📝</span><h3>Quiz Attempts</h3><p>{attempts.length}</p><small>Practice Quizzes + Grand Tests</small></div>
@@ -1787,7 +1820,7 @@ export default function App() {
         <h2 className="section-title">My Modules</h2>
         <div className="grid">{MODULES.map(mod => <div className={'card module-card color-' + mod.id} key={mod.id}><div className="module-icon">{MODULE_ICONS[mod.id - 1]}</div><span className="module-no">Module {mod.id}</span><h3>{mod.name}</h3><div className="progress"><div style={{ width: moduleProgress(member, mod.id) + '%' }} /></div><p className="muted">{moduleProgress(member, mod.id)}% completed</p><button className="btn indigo" onClick={() => openModule(mod)}>Continue Learning →</button></div>)}</div>
         <h2 className="section-title">Recent Attempts</h2>
-        <div className="card">{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test ' + (a.setNo || a.quizNo || 1) : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
+        <div className="card">{!attempts.length && <p className="muted" style={{ margin: 0 }}>No attempts yet. Start with the free Practice Quiz 1 in any module.</p>}{attempts.slice(0, 10).map((a, i) => <p key={i}><strong>{a.moduleId ? 'Module ' + a.moduleId : 'All Modules'}</strong> - {a.type === 'grand' ? 'Grand Test ' + (a.setNo || a.quizNo || 1) : a.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + a.quizNo} - {a.score}/{a.total}</p>)}</div>
       </>)}
 
       {member && view === 'module' && (<>
@@ -1796,7 +1829,7 @@ export default function App() {
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All current + future Grand Tests • Unlimited attempts</div>
           : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
-        <div className="module-feedback-strip"><div><strong>💬 Ee module lo issue unda?</strong><span>Content, question, answer key or payment issue ni admin ki direct ga pampu.</span></div><div className="row"><button className="btn indigo small-btn" onClick={() => openFeedback({ category: activeTab === 'Practice Quizzes' || activeTab === 'Grand Test' ? 'Tests' : 'Content', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' ' + activeTab + ' feedback', context: 'Module ' + selectedModule.id + ' - ' + activeTab })}>Give Feedback</button><button className="btn small-btn" onClick={() => openFeedback({ category: 'Payment Error', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' payment issue', context: 'Module ' + selectedModule.id + ' payment' })}>Payment Error</button></div></div>
+        <div className="module-feedback-strip"><div><strong>💬 Issue in this module?</strong><span>Report a content, question, answer-key or payment issue directly to the admin.</span></div><div className="row"><button className="btn indigo small-btn" onClick={() => openFeedback({ category: activeTab === 'Practice Quizzes' || activeTab === 'Grand Test' ? 'Tests' : 'Content', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' ' + activeTab + ' feedback', context: 'Module ' + selectedModule.id + ' - ' + activeTab })}>Give Feedback</button><button className="btn small-btn" onClick={() => openFeedback({ category: 'Payment Error', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' payment issue', context: 'Module ' + selectedModule.id + ' payment' })}>Payment Error</button></div></div>
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
         {activeTab === 'MindMap' && <div className="card mindmap">
@@ -1882,7 +1915,7 @@ export default function App() {
         </div>}
 
         {activeTab === 'Practice Quizzes' && (<>
-          <div className="resource-head"><div><h2>📝 Practice Quizzes</h2><p>Prathi 100Qs Grand Test set nunchi 5 Practice Quizzes. Set 1 = Quiz 1-5, Set 2 = Quiz 6-10, Set 3 = Quiz 11-15 ila continue avuthayi.</p></div><span className="count-badge">{selectedRealQuestionSets.length || 1} set{selectedRealQuestionSets.length === 1 ? '' : 's'} • {selectedQuestionSets.length * 5} quizzes</span></div>
+          <div className="resource-head"><div><h2>📝 Practice Quizzes</h2><p>Every 100-question Grand Test set gives 5 Practice Quizzes. Set 1 = Quizzes 1-5, Set 2 = Quizzes 6-10, Set 3 = Quizzes 11-15, and so on.</p></div><span className="count-badge">{selectedRealQuestionSets.length || 1} set{selectedRealQuestionSets.length === 1 ? '' : 's'} • {selectedQuestionSets.length * 5} quizzes</span></div>
           {selectedQuestionSets.map(set => {
             const range = practiceRange(set.set_no)
             return <section key={set.set_no} style={{ marginTop: 18 }}>
@@ -1909,7 +1942,7 @@ export default function App() {
             })}
             {selectedRealQuestionSets.length < 5 && Array.from({ length: 5 - Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) }, (_, i) => {
               const setNo = Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) + i + 1
-              return <div className="card grand-card coming-soon" key={'coming-' + setNo}><span className="module-no">🏆 100Qs</span><h3>Grand Test {setNo}</h3><p className="muted">Coming soon. New 100Qs set upload ayina ventane ikkada open avuthundi.</p><button className="btn" disabled>Coming Soon</button></div>
+              return <div className="card grand-card coming-soon" key={'coming-' + setNo}><span className="module-no">🏆 100Qs</span><h3>Grand Test {setNo}</h3><p className="muted">Coming soon. This Grand Test will open here as soon as the new 100-question set is uploaded.</p><button className="btn" disabled>Coming Soon</button></div>
             })}
           </div>
         </>)}
@@ -1919,7 +1952,7 @@ export default function App() {
         <button className="btn" onClick={() => setView(quiz.type === 'weak' ? 'dashboard' : 'module')}>{quiz.type === 'weak' ? 'Back to Dashboard' : 'Back to Module'}</button>
         <h1>{quiz.type === 'weak' ? '🎯 Weak Topic Practice' + (quiz.topic ? ' - ' + quiz.topic : '') + ' (' + quiz.questions.length + 'Qs)' : 'Module ' + quiz.moduleId + ' - ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) + ' (100Qs)' : 'Practice Quiz ' + quiz.quizNo + ' (Grand Test ' + (quiz.setNo || Math.ceil(quiz.quizNo / 5)) + ', 20Qs)')}</h1>
         {quiz.type === 'weak' && <p className="muted">Wrong questions and weak topics will return again until you master them.</p>}
-        <div className="quiz-feedback-row"><span>Question / answer key lo tappu kanipinchinda?</span><button className="btn small-btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') })}>📝 Report Test Issue</button></div>
+        <div className="quiz-feedback-row"><span>Found an error in a question or answer key?</span><button className="btn small-btn" onClick={() => openFeedback({ category: 'Tests', moduleId: quiz.moduleId || '', subject: (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type === 'weak' ? 'Weak Topic Practice' : 'Practice Quiz ' + quiz.quizNo) + ' feedback', context: 'Module ' + (quiz.moduleId || 'All') + ' - ' + quiz.type + (quiz.setNo ? ' set ' + quiz.setNo : '') })}>📝 Report Test Issue</button></div>
         {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span></div>}
         {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
           {q.options.map((opt, oi) => {
@@ -1945,10 +1978,15 @@ export default function App() {
           <button className="btn primary" style={{ marginTop: 20 }} onClick={saveProfile}>Save Profile</button>
           <button className="btn indigo" style={{ marginTop: 20, marginLeft: 10 }} onClick={() => openFeedback({ context: 'My Profile' })}>💬 Give Feedback</button>
         </div>
+        <div className="card profile-feedback-card" style={{ maxWidth: 640, marginTop: 18 }}>
+          <h2>My Feedback</h2>
+          <p className="muted">Track the status of feedback and issues submitted by you.</p>
+          {myFeedback.length ? myFeedback.slice(0, 5).map(x => <div className="profile-feedback-item" key={x.id}><div><strong>{feedbackCategoryLabel(x.category)}</strong><p>{x.subject || x.message}</p><small>{formatDateTime(x.created_at)}{x.module_id ? ' • Module ' + x.module_id : ''}</small></div><span className={'status-pill feedback-' + (x.status || 'new')}>{feedbackStatusLabel(x.status)}</span></div>) : <p className="muted">No feedback submitted yet. Use the Feedback button at the top or bottom of the page whenever you need help.</p>}
+        </div>
       </>)}
     </main>
-    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><br /><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</p></footer>
-    {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()}>💬 Feedback</button>}
-    {authModal}{paymentModal}{feedbackModal}
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</p></footer>
+    {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>}
+    {installHelpModal}{authModal}{paymentModal}{feedbackModal}
   </div>)
 }

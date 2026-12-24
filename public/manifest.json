@@ -1,22 +1,50 @@
 {
+  "id": "/",
   "name": "Pro-NITTT - NITTT 8 Modules Mock Tests",
   "short_name": "Pro-NITTT",
   "description": "NITTT 8 modules mock tests, previous papers practice, old papers pattern MCQs, MindMaps, FlashCards and Grand Tests for Technical Teachers.",
+  "lang": "en-IN",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#312e81",
   "theme_color": "#4c1d95",
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open Pro-NITTT",
+      "short_name": "Pro-NITTT",
+      "description": "Open Pro-NITTT dashboard and modules",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
