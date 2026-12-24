@@ -1840,7 +1840,7 @@ export default function App() {
               const data = { attempts: at, flashViewed: pr.flash_viewed || {}, resourcesViewed: pr.resources_viewed || [] }
               const prog = Math.round(MODULES.reduce((s, mod) => s + moduleProgress(data, mod.id), 0) / 8)
               const plans = adminUnlocks.filter(u => u.user_id === m.id).map(u => planLabel(u.unlock_key))
-              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{plans.length ? plans.join(', ') : 'Free'}</td><td>{prog}%</td><td>{at.length}</td><td><button className="btn indigo small-btn" onClick={() => openUnlockManager(m)}>🔓 Manage Access</button></td></tr>
+              return <tr key={m.id}><td>{m.email}</td><td>{m.name || '-'}</td><td>{m.mobile || '-'}</td><td>{m.dept || '-'}</td><td>{m.college || '-'}</td><td>{plans.length ? plans.join(', ') : 'Free'}</td><td>{prog}%</td><td><strong>{at.length}</strong><br /><small>Practice {at.filter(a => a.type === 'quiz').length} • Grand {at.filter(a => a.type === 'grand').length} • Weak {at.filter(a => a.type === 'weak').length}</small></td><td><button className="btn indigo small-btn" onClick={() => openUnlockManager(m)}>🔓 Manage Access</button></td></tr>
             })}</tbody></table></div>
           </div>}
 
@@ -1943,7 +1943,7 @@ export default function App() {
         {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Add your department, college and mobile number (optional).</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
         <div className="grid">
           <div className="card stat-card stat-1"><span>🎯</span><h3>Overall Learning</h3><p>{overall}%</p><div className="progress"><div style={{ width: overall + '%' }} /></div></div>
-          <div className="card stat-card stat-2"><span>📝</span><h3>Quiz Attempts</h3><p>{attempts.length}</p><small>Practice Quizzes + Grand Tests</small></div>
+          <div className="card stat-card stat-2"><span>📝</span><h3>Quiz Attempts</h3><p>{attempts.length}</p><small>Practice {attempts.filter(a => a.type === 'quiz').length} • Grand {attempts.filter(a => a.type === 'grand').length} • Weak {attempts.filter(a => a.type === 'weak').length}</small></div>
           <div className="card stat-card stat-3"><span>🃏</span><h3>FlashCards Viewed</h3><p>{Object.values(flashViewed).reduce((s, v) => s + v, 0)}</p><small>Quick revision power</small></div>
           <div className="card stat-card stat-4"><span>📚</span><h3>Resources Viewed</h3><p>{resourcesViewed.length}</p><small>MindMaps, PPTs and more</small></div>
           <div className="card stat-card stat-3"><span>🏆</span><h3>Grand Tests</h3><p>{grandAttemptCount} / 5+</p><small>Different Grand Tests attempted • Practice 5+ per module</small></div>
@@ -1961,7 +1961,6 @@ export default function App() {
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All current + future Grand Tests • Unlimited attempts</div>
           : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
-        <div className="module-feedback-strip"><div><strong>💬 Issue in this module?</strong><span>Report a content, question, answer-key or payment issue directly to the admin.</span></div><div className="row"><button className="btn indigo small-btn" onClick={() => openFeedback({ category: activeTab === 'Practice Quizzes' || activeTab === 'Grand Test' ? 'Tests' : 'Content', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' ' + activeTab + ' feedback', context: 'Module ' + selectedModule.id + ' - ' + activeTab })}>Give Feedback</button><button className="btn small-btn" onClick={() => openFeedback({ category: 'Payment Error', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' payment issue', context: 'Module ' + selectedModule.id + ' payment' })}>Payment Error</button></div></div>
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
         {activeTab === 'MindMap' && <div className="card mindmap">
@@ -2057,8 +2056,8 @@ export default function App() {
                 const n = range[0] + part - 1
                 const key = selectedModule.id + '-quiz' + n
                 const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
-                const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n).map(a => a.score))
-                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{best ? ' - Best score: ' + best + '/20' : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn indigo" disabled={broken > 0} onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
+                const quizAttempts = attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n); const attemptCount = quizAttempts.length; const best = Math.max(0, ...quizAttempts.map(a => a.score))
+                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/20' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn indigo" disabled={broken > 0} onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
               })}</div>
             </section>
           })}
@@ -2069,10 +2068,10 @@ export default function App() {
             {selectedQuestionSets.map(set => {
               const key = grandUnlockKey(selectedModule.id, set.set_no)
               const unlocked = unlocks[key] || hasPack(selectedModule.id)
-              const best = Math.max(0, ...attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'grand' && (a.setNo || a.quizNo || 1) === set.set_no).map(a => a.score))
+              const grandAttemptsForSet = attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'grand' && (a.setNo || a.quizNo || 1) === set.set_no); const attemptCount = grandAttemptsForSet.length; const best = Math.max(0, ...grandAttemptsForSet.map(a => a.score))
               const range = practiceRange(set.set_no)
               const broken = brokenQuestionCount(set.questions)
-              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{best ? ' - Best score: ' + best + '/100' : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn primary" disabled={broken > 0} onClick={() => requestGrand(selectedModule, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
+              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/100' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn primary" disabled={broken > 0} onClick={() => requestGrand(selectedModule, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
             })}
             {selectedRealQuestionSets.length < 5 && Array.from({ length: 5 - Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) }, (_, i) => {
               const setNo = Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) + i + 1
@@ -2080,6 +2079,7 @@ export default function App() {
             })}
           </div>
         </>)}
+        <div className="module-feedback-strip module-feedback-strip-compact"><div><strong>💬 Issue in this module?</strong><span>Content, question, answer-key or payment issue?</span></div><div className="row"><button className="btn indigo small-btn" onClick={() => openFeedback({ category: activeTab === 'Practice Quizzes' || activeTab === 'Grand Test' ? 'Tests' : 'Content', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' ' + activeTab + ' feedback', context: 'Module ' + selectedModule.id + ' - ' + activeTab })}>Give Feedback</button><button className="btn small-btn" onClick={() => openFeedback({ category: 'Payment Error', moduleId: selectedModule.id, subject: 'Module ' + selectedModule.id + ' payment issue', context: 'Module ' + selectedModule.id + ' payment' })}>Payment Error</button></div></div>
       </>)}
 
       {member && view === 'quiz' && quiz && (<>
@@ -2093,7 +2093,7 @@ export default function App() {
           {quizOvertime && !quiz.submitted && <p>Time limit completed. Extra time is counting in red. You can continue and submit.</p>}
         </div>
         {quiz.submitted && <div className="success score-message"><strong>Your Score: {quiz.score} / {quiz.questions.length}</strong><span>{quiz.score / quiz.questions.length >= 0.8 ? 'Excellent! You are exam-ready. Keep shining! 🌟' : quiz.score / quiz.questions.length >= 0.5 ? 'Good progress! Revise the explanations and try once more. 💪' : 'Good start! Check explanations, revise FlashCards and come back stronger. 🌱'}</span><div className="quiz-time-summary"><div><span>Allowed Time</span><strong>{formatTime(quizAllowedSeconds)} ({quizAllowedLabel(quiz.type)})</strong></div><div><span>Time Taken</span><strong>{formatTime(quizElapsedSeconds)}</strong></div><div className={quizExtraSeconds > 0 ? 'extra-time-red' : 'within-time'}><span>Extra Time Taken</span><strong>{quizExtraSeconds > 0 ? '+' : ''}{formatTime(quizExtraSeconds)}</strong><small>{quizExtraSeconds > 0 ? 'Beyond the time limit' : 'Completed within time'}</small></div></div></div>}
-        {quiz.questions.map((q, i) => <div className="card" key={i} style={{ marginTop: 16 }}><h3>{q.q}</h3>
+        {quiz.questions.map((q, i) => <div className="card question-card" key={i} style={{ marginTop: 16 }}><div className="question-number-row"><span className="question-number-badge">Q{i + 1}</span><span className="question-count-label">Question {i + 1} of {quiz.questions.length}</span>{q.topic && <span className="question-topic-chip">{q.topic}</span>}</div><h3>{q.q}</h3>
           {q.options.map((opt, oi) => {
             let cls = 'quiz-option'; if (quiz.answers[i] === oi) cls += ' selected'
             if (quiz.submitted && oi === q.answer) cls += ' correct'

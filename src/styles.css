@@ -483,3 +483,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .question-preview > span { display:inline-block; margin-top:7px; padding:4px 9px; border-radius:999px; background:#ede9fe; color:#5b21b6; font-size:12px; font-weight:900; }
 .question-preview ol { margin:10px 0 0; padding-left:24px; line-height:1.65; }
 .correct-option-preview { color:#15803d; font-weight:900; }
+
+
+/* V8.6 question numbers, compact module issue strip and attempts visibility */
+.question-card h3 { margin-top:12px; line-height:1.55; }
+.question-number-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.question-number-badge { display:inline-flex; align-items:center; justify-content:center; min-width:48px; padding:7px 12px; border-radius:999px; color:#fff; font-weight:1000; background:linear-gradient(135deg,#4f46e5,#db2777); box-shadow:0 8px 18px rgba(79,70,229,.25); }
+.question-count-label { color:#4338ca; font-weight:1000; }
+.question-topic-chip { padding:5px 10px; border-radius:999px; background:#eef2ff; color:#4338ca; font-size:12px; font-weight:900; line-height:1.35; }
+.module-feedback-strip-compact { padding:9px 12px; margin:20px 0 4px; border-width:1.5px; border-radius:14px; gap:10px; }
+.module-feedback-strip-compact strong { font-size:14px; }
+.module-feedback-strip-compact span { font-size:13px; }
+.module-feedback-strip-compact .row { gap:8px; }
+.module-feedback-strip-compact .small-btn { padding:7px 10px; font-size:12px; }
+@media(max-width:640px){
+  .question-number-badge { min-width:42px; padding:6px 10px; }
+  .module-feedback-strip-compact { align-items:flex-start; }
+  .module-feedback-strip-compact .row { width:100%; }
+}
