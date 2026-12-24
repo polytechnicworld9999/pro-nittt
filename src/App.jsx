@@ -197,6 +197,7 @@ function planLabel(key) {
   return key || '-'
 }
 function questionKey(moduleId, q) { return moduleId + ':' + txt(q?.q).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 110) }
+function exactQuestionKey(moduleId, q) { return moduleId + ':' + txt(q?.q).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
 function questionTopic(q, moduleId, index = 0) {
   if (txt(q?.topic)) return txt(q.topic)
   const mod = MODULES.find(m => m.id === moduleId) || MODULES[0]
@@ -1165,7 +1166,7 @@ export default function App() {
         if (!isValidQuestion(q)) errors.push('Row ' + rowNo + ': actual question, 4 options and answer A-D are required. Check the Question, Option_A-D and Answer columns.')
         else if (new Set(options.map(o => o.toLowerCase())).size !== 4) errors.push('Row ' + rowNo + ': duplicate options found. All 4 options must be different.')
         else {
-          const key = questionKey(moduleId, q)
+          const key = exactQuestionKey(moduleId, q)
           if (seen.has(key)) errors.push('Row ' + rowNo + ': duplicate question already in row ' + seen.get(key))
           else { seen.set(key, rowNo); questions.push(q) }
         }
@@ -1174,10 +1175,10 @@ export default function App() {
     }
     if (questions.length !== 100) errors.push('Exactly 100 valid questions required for one Grand Test. Found ' + questions.length + '. Each CSV must be one complete 100Qs set covering all module topics.')
     const setNo = replaceSetNo ? Number(replaceSetNo) : nextQuestionSetNo(moduleId)
-    const newKeys = new Set(questions.map(q => questionKey(moduleId, q)))
+    const newKeys = new Set(questions.map(q => exactQuestionKey(moduleId, q)))
     const overlaps = activeQuestionSets(moduleId).map(set => ({
       setNo: set.set_no,
-      common: set.questions.filter(q => newKeys.has(questionKey(moduleId, q))).length
+      common: set.questions.filter(q => newKeys.has(exactQuestionKey(moduleId, q))).length
     })).sort((a, b) => b.common - a.common)
     const overlap = overlaps[0] || { setNo: 0, common: 0 }
     if (overlap.common >= 90 && overlap.setNo !== setNo) errors.push('This CSV has ' + overlap.common + ' questions already present in Grand Test ' + overlap.setNo + '. A duplicate Grand Test cannot be created. Please upload a new 100-question set.')
