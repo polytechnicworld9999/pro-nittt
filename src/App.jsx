@@ -260,7 +260,7 @@ function LegalPage({ type }) {
         <h3>Statutory Disclaimer</h3><p>Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, NTA, or the Ministry of Education. Always confirm official notifications, dates and rules on the official websites.</p>
         <h3>Account</h3><p>You are responsible for keeping your Google account secure and for activity under your Pro-NITTT account.</p>
         <h3>Paid tests and lifetime packs</h3><p>Some practice quizzes and grand tests are unlocked after payment. A single-module pack is ₹299 and the all-8-modules pack is ₹1,999, each with lifetime validity for the purchased Pro-NITTT content and unlimited quiz attempts. If a paid test does not unlock, contact us with your registered email and payment details.</p>
-        <h3>Content use</h3><p>Learning content is for your personal exam preparation. Please do not copy, resell or publicly redistribute Pro-NITTT content without permission.</p>
+        <h3>Content use</h3><p>Learning content is for viewing and listening inside Pro-NITTT for your personal exam preparation only. Downloading, copying, printing, recording, reselling or publicly redistributing Pro-NITTT content is not permitted.</p>
       </>)}
       <h3>Contact</h3><p>polytechnicworld99@gmail.com</p>
       <p><strong>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</strong></p>
@@ -382,6 +382,9 @@ export default function App() {
   const [podcastPos, setPodcastPos] = useState(0)
   const [podcastDur, setPodcastDur] = useState(0)
   const audioRef = useRef(null)
+  const comicReaderRef = useRef(null)
+  const [comicExpanded, setComicExpanded] = useState(false)
+  const [comicFullscreen, setComicFullscreen] = useState(false)
 
   const member = useMemo(() => user ? {
     id: user.id, email: user.email,
@@ -408,6 +411,40 @@ export default function App() {
   useEffect(() => save('pronittt_questions_v2', bank), [bank])
   useEffect(() => save('pronittt_resources_v2', resourcesData), [resourcesData])
   useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [])
+  useEffect(() => {
+    if (isAdminRoute) return
+    document.body.classList.add('learner-protected')
+    const allow = target => Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"], [data-allow-copy]'))
+    const blockMenu = event => { if (!allow(event.target)) event.preventDefault() }
+    const blockCopy = event => { if (!allow(event.target)) event.preventDefault() }
+    const blockDrag = event => { if (!allow(event.target)) event.preventDefault() }
+    const blockKeys = event => {
+      const key = String(event.key || '').toLowerCase()
+      if ((event.ctrlKey || event.metaKey) && ['p', 's', 'u'].includes(key) && !allow(event.target)) event.preventDefault()
+    }
+    document.addEventListener('contextmenu', blockMenu)
+    document.addEventListener('copy', blockCopy)
+    document.addEventListener('cut', blockCopy)
+    document.addEventListener('dragstart', blockDrag)
+    document.addEventListener('keydown', blockKeys)
+    return () => {
+      document.body.classList.remove('learner-protected')
+      document.removeEventListener('contextmenu', blockMenu)
+      document.removeEventListener('copy', blockCopy)
+      document.removeEventListener('cut', blockCopy)
+      document.removeEventListener('dragstart', blockDrag)
+      document.removeEventListener('keydown', blockKeys)
+    }
+  }, [isAdminRoute])
+  useEffect(() => {
+    const onFullscreen = () => setComicFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onFullscreen)
+    return () => document.removeEventListener('fullscreenchange', onFullscreen)
+  }, [])
+  useEffect(() => {
+    document.body.classList.toggle('comic-expanded-open', comicExpanded)
+    return () => document.body.classList.remove('comic-expanded-open')
+  }, [comicExpanded])
   useEffect(() => {
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
     if (standalone) setAppInstalled(true)
@@ -1613,6 +1650,22 @@ export default function App() {
     const index = parts.findIndex(part => Number(part.part_no) === saved)
     return index >= 0 ? index : 0
   }
+  async function toggleComicFullscreen() {
+    const reader = comicReaderRef.current
+    if (!reader) return
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return }
+      if (comicExpanded) { setComicExpanded(false); return }
+      if (reader.requestFullscreen) {
+        try { await reader.requestFullscreen({ navigationUI: 'hide' }) }
+        catch { await reader.requestFullscreen() }
+      } else {
+        setComicExpanded(true)
+      }
+    } catch {
+      setComicExpanded(true)
+    }
+  }
   function openComicIndex(index) {
     const parts = sortComicParts(comics[selectedModule.id] || [])
     if (!parts.length) return
@@ -2220,7 +2273,7 @@ export default function App() {
       <p className="muted">One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
       <div className="pricing-grid">
         <div className="price-card color-2"><span>🌱 FREE START</span><h3>₹0</h3><ul><li>Practice Quiz 1 free in every module</li><li>MindMaps, FlashCards and CheatSheets</li><li>Summaries and PPT slideshows</li><li>Weak-topic identification</li><li>Podcast free preview</li><li>Comic Part 1 free in every module</li><li>Instant Review with explanations in Practice Quizzes</li></ul><button className="btn indigo" onClick={() => member ? setView('dashboard') : setAuthOpen(true)}>{member ? 'Continue Learning' : 'Start Free with Google'}</button></div>
-        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
+        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>All Comic Parts in the module</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
         <div className="price-card best color-7"><span>👑 BEST VALUE</span><h3>₹1,999/-</h3><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
       </div>
     </section>
@@ -2269,7 +2322,7 @@ export default function App() {
       <p className="muted">{payment.title}</p>
       <p style={{ fontSize: 34, fontWeight: 900, margin: '14px 0' }}>Rs.{payment.amount}/-</p>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
-      <p className="muted">Pay using any UPI app to:</p><p style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
+      <p className="muted">Pay using any UPI app to:</p><p data-allow-copy style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
       <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
       <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
       <button className="btn feedback-payment-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { const p = payment; setPayment(null); openFeedback({ category: 'Payment Error', moduleId: p.moduleId || '', subject: 'Payment issue - ' + p.title, message: 'Payment plan: ' + p.title + '\nAmount: Rs.' + p.amount + '/-\nUPI transaction / UTR details: \nIssue details: ', context: 'Payment modal - ' + p.title }) }}>💳 Payment Issue? Give Feedback</button>
@@ -2678,7 +2731,7 @@ export default function App() {
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) selectPodcastFile(file) }} />
                 {podcastFile && <div className="success">Selected: {podcastFile.name} - {formatBytes(podcastFile.size)}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
                 {podcastFile && detectFileModule(podcastFile.name) && detectFileModule(podcastFile.name) !== adminModule && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> The file name looks like Module {detectFileModule(podcastFile.name)}, but Module {adminModule} is selected.<label className="check-label"><input type="checkbox" checked={podcastMismatchConfirm} onChange={e => setPodcastMismatchConfirm(e.target.checked)} /> Yes, this file is correct for Module {adminModule}. Publish it.</label></div>}
-                {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls preload="metadata" src={podcasts[adminModule].audio_url} />}
+                {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls controlsList="nodownload" disablePictureInPicture preload="metadata" src={podcasts[adminModule].audio_url} onContextMenu={e => e.preventDefault()} />}
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn primary" disabled={podcastUploading} onClick={publishPodcast}>{podcastUploading ? 'Uploading Podcast...' : podcasts[adminModule] && !podcastFile ? 'Update Podcast Details' : 'Upload & Publish Podcast'}</button>
                   {podcasts[adminModule] && <button className="btn" disabled={podcastUploading} onClick={removePodcast}>Remove Podcast</button>}
@@ -2999,7 +3052,7 @@ export default function App() {
               <h2>{selectedPodcast.title}</h2>
               <p>{selectedPodcast.description || 'All important points of this module explained for easy listening.'}</p>
               <div className="podcast-meta"><span>⏱️ {formatTime(podcastDur || selectedPodcast.duration_seconds)}</span><span>{canFullPodcast ? '✅ Full podcast unlocked' : '🎁 First 10 minutes free preview'}</span></div>
-              <audio ref={audioRef} className="podcast-audio" controls preload="metadata" src={selectedPodcast.audio_url} onLoadedMetadata={onPodcastLoaded} onTimeUpdate={onPodcastTime} onSeeking={onPodcastTime} onEnded={() => save(podcastPositionKey(selectedModule.id), 0)} />
+              <audio ref={audioRef} className="podcast-audio" controls controlsList="nodownload noplaybackrate" disablePictureInPicture draggable={false} preload="metadata" src={selectedPodcast.audio_url} onContextMenu={e => e.preventDefault()} onLoadedMetadata={onPodcastLoaded} onTimeUpdate={onPodcastTime} onSeeking={onPodcastTime} onEnded={() => save(podcastPositionKey(selectedModule.id), 0)} />
               <div className="progress"><div style={{ width: (podcastPreviewLimit ? Math.min(100, podcastPos / podcastPreviewLimit * 100) : 0) + '%' }} /></div>
               <p className="muted">{formatTime(podcastPos)} / {formatTime(podcastPreviewLimit)}{canFullPodcast ? '' : ' free preview'}</p>
               <div className="row podcast-speeds"><strong>Speed:</strong>{[0.75, 1, 1.25, 1.5, 2].map(rate => <button key={rate} className={'btn speed-btn' + (podcastRate === rate ? ' primary' : '')} onClick={() => changePodcastRate(rate)}>{rate}x</button>)}<button className="btn" onClick={restartPodcast}>↻ Restart</button></div>
@@ -3017,12 +3070,12 @@ export default function App() {
               const activeIndex = Math.min(comicIdx, selectedComics.length - 1)
               return <button key={part.part_no} className={'comic-part-btn' + (index === activeIndex ? ' active' : '') + (locked ? ' locked' : '')} onClick={() => openComicIndex(index)}><span>{locked ? '🔒' : '💬'}</span><strong>Part {part.part_no}</strong><small>{locked ? 'Lifetime Pack' : Number(part.part_no) === 1 ? 'Free' : 'Unlocked'}</small></button>
             })}</div>
-            {selectedComic && <section className={'comic-reader color-' + selectedModule.id}>
+            {selectedComic && <section ref={comicReaderRef} className={'comic-reader color-' + selectedModule.id + (comicExpanded ? ' comic-reader-expanded' : '') + (comicFullscreen ? ' comic-reader-fullscreen' : '')} onContextMenu={e => e.preventDefault()}>
               <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{selectedComic.title || 'Module ' + selectedModule.id + ' Comic - Part ' + selectedComic.part_no}</h2><p>{selectedComic.description || 'Read slowly, enjoy the story and remember the exam points.'}</p></div><span className="count-badge">{formatBytes(selectedComic.file_size)}</span></div>
               {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. Unlock Module {selectedModule.id} once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
-                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 70} onClick={() => setComicZoom(z => Math.max(70, z - 15))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 160} onClick={() => setComicZoom(z => Math.min(160, z + 15))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><a className="btn primary small-btn" href={selectedComic.pdf_url} target="_blank" rel="noreferrer">Open Full Screen ↗</a></div>
-                <div className="comic-frame-scroll"><iframe key={selectedComic.pdf_url} className="comic-frame" title={selectedComic.title || 'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no} src={selectedComic.pdf_url + '#toolbar=1&navpanes=0&scrollbar=1&view=FitH'} style={{ width: comicZoom + '%' }} loading="lazy" /></div>
-                <p className="muted comic-help">Scroll inside the comic to read page by page. If the PDF does not appear on your mobile, tap <strong>Open Full Screen</strong>.</p>
+                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 70} onClick={() => setComicZoom(z => Math.max(70, z - 15))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 160} onClick={() => setComicZoom(z => Math.min(160, z + 15))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
+                <div className="comic-frame-scroll"><iframe key={selectedComic.pdf_url} className="comic-frame" title={selectedComic.title || 'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no} src={selectedComic.pdf_url + '#toolbar=0&navpanes=0&scrollbar=1&view=FitH'} style={{ width: comicZoom + '%' }} loading="lazy" draggable={false} onContextMenu={e => e.preventDefault()} /></div>
+                <p className="muted comic-help">Read inside Pro-NITTT only. Tap <strong>Full Screen Here</strong> to read full screen on this same page, without opening another tab.</p>
               </>}
               <div className="row spread comic-nav"><button className="btn" disabled={Math.min(comicIdx, selectedComics.length - 1) <= 0} onClick={() => openComicIndex(Math.min(comicIdx, selectedComics.length - 1) - 1)}>← Previous Part</button><strong>Part {selectedComic.part_no} of {selectedComics.length}</strong><button className="btn indigo" disabled={Math.min(comicIdx, selectedComics.length - 1) >= selectedComics.length - 1} onClick={() => openComicIndex(Math.min(comicIdx, selectedComics.length - 1) + 1)}>Next Part →</button></div>
             </section>}

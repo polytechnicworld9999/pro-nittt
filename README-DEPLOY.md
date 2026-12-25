@@ -1,3 +1,17 @@
+# Pro-NITTT V8.9.2 - Content Only Inside App/Web
+
+Baby, ee update tho learner content **mana App/Web lo matrame chudali / vinalli**:
+- Comics **Full Screen Here** click cheste ade page lo full screen open avutundi, vere tab/page kadu.
+- Comic PDF toolbar hide chesa, learner ki PDF download/print buttons kanipinchavu.
+- Podcast audio download option hide chesa.
+- Learner side right-click/long-press, copy, drag, print, save shortcuts block chesa. Form fields + UPI ID matram normal ga panichestayi.
+- Admin side block ledu, uploads/preview/CSV export normal.
+- **No new Supabase SQL.** V8.9 comics SQL run cheyyakapothe matrame adi okkasari run cheyyi.
+
+Deploy: V8.9.2 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi. Ee ZIP V8.7.3 nundi direct ga kuda deploy cheyyochu.
+
+---
+
 # Pro-NITTT V8.9.1 - Comic Part 1 Free in Every Module
 
 Baby, ee chinna update tho:

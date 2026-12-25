@@ -614,3 +614,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .review-filter-buttons{display:grid;grid-template-columns:1fr 1fr;width:100%}
   .question-result-chip{margin-left:0}
 }
+/* V8.9.2: view/listen inside Pro-NITTT only */
+body.learner-protected{ -webkit-touch-callout:none; }
+body.learner-protected *:not(input):not(textarea):not(select):not([contenteditable="true"]):not([data-allow-copy]){ -webkit-user-select:none; user-select:none; }
+body.learner-protected input,body.learner-protected textarea,body.learner-protected select,body.learner-protected [contenteditable="true"],body.learner-protected [data-allow-copy]{ -webkit-user-select:text; user-select:text; }
+body.learner-protected img,body.learner-protected audio,body.learner-protected iframe{ -webkit-user-drag:none; }
+body.comic-expanded-open{ overflow:hidden; }
+.comic-toolbar .comic-fullscreen-btn{ margin-left:auto; }
+.comic-reader-expanded{ position:fixed; inset:0; z-index:9999; overflow:auto; border-radius:0; padding:16px; background:#fff7ed; }
+.comic-reader-expanded .comic-frame{ height:calc(100dvh - 230px); min-height:420px; }
+.comic-reader:fullscreen{ overflow:auto; border-radius:0; padding:18px; background:#fff7ed; }
+.comic-reader:fullscreen .comic-frame{ height:calc(100dvh - 235px); min-height:420px; }
+@media(max-width:640px){
+  .comic-toolbar .comic-fullscreen-btn{ margin-left:0; }
+  .comic-reader-expanded,.comic-reader:fullscreen{ padding:10px; }
+  .comic-reader-expanded .comic-frame,.comic-reader:fullscreen .comic-frame{ height:calc(100dvh - 250px); min-height:360px; }
+}
+@media print{
+  body.learner-protected #root{ display:none !important; }
+  body.learner-protected::after{ content:"Pro-NITTT content is for viewing and listening inside the app only."; display:block; padding:40px; font:700 20px system-ui,sans-serif; text-align:center; }
+}
+
