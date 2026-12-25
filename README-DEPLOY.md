@@ -1,3 +1,50 @@
+# Pro-NITTT V8.9.1 - Comic Part 1 Free in Every Module
+
+Baby, ee chinna update tho:
+- **Module 1 lo kuda only Comic Part 1 free.**
+- Modules 1-8 anni: Part 1 free, Part 2 nundi Lifetime Pack.
+- Prathi module lo **enni Comic Parts aina undochu**: 4, 5, 6, 7, 8, 9 or more, Part 99 varaku.
+- Example: `Module2-Part9-Comic.pdf`, `Module8-Part7-Comic.pdf`.
+- **No new Supabase SQL.** V8.9 SQL run cheyyakapothe matrame `supabase-update-v8-9-comics.sql` okkasari run cheyyi.
+
+Deploy: V8.9.1 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi. Ee ZIP direct ga V8.7.3 nundi kuda deploy cheyyochu, V8.9 Comics + Instant Review anni indulo unnayi.
+
+---
+
+# Pro-NITTT V8.9.0 - Comics + Instant Review
+
+Baby, ee version lo **Comic Stories + Instant Review** rendu complete.
+
+## Deploy steps
+1. Supabase > SQL Editor > New query lo `supabase-update-v8-9-comics.sql` full ga paste chesi **Run** cheyyi. Okkasari chalu, malli run chesina safe.
+2. Changed-files ZIP lo unna files GitHub repo lo same paths lo replace cheyyi. Full-code ZIP kavali ante mottam project ga kuda use cheyyochu.
+3. Vercel deploy complete ayyaka site hard refresh cheyyi.
+4. Admin > Upload Content > Module select chesi **4. Comic PDF Parts** card open cheyyi.
+5. `Module1-Part1-Comic.pdf`, `Module1-Part2-Comic.pdf` laga files select chesi **Upload & Publish Comic Parts** click cheyyi.
+6. Learner side Module > **💬 Comics** tab lo parts check cheyyi.
+7. Practice Quiz open chesi answer select cheyyi. **⚡ Instant Review** correct/wrong + explanation ventane chupistundi.
+8. Grand Test lo answers submit tarvatha matrame open avutayi. Submit tarvatha **All / Wrong / Correct / Unattempted** filters use cheyyi.
+
+## Access rule
+- Modules 1-8 anni: Comic Part 1 free, Part 2 nundi Lifetime Pack.
+- Prathi module lo enni Comic Parts aina undochu, Part 99 varaku.
+- Practice Quiz / Weak Practice: Instant Review default ON, learner OFF kuda cheyyochu.
+- Grand Test: Exam Mode, Instant Review submit tarvatha.
+
+## Changed files
+- `package.json`
+- `index.html`
+- `public/manifest.json`
+- `public/sw.js`
+- `src/App.jsx`
+- `src/styles.css`
+- `supabase-schema.sql`
+- `supabase-update-v8-9-comics.sql`
+- `README-DEPLOY.md`
+- `UPDATE-NOTES-V8.9.md`
+
+---
+
 # Pro-NITTT V8.7.3 - Uneven Grand Test Numbers Fix
 
 Baby, Module 5 lo GT2, GT3, GT4, GT5, GT6, GT8 unna issue ki ee update. GT1 mariyu GT7 missing ga kanipistunnayi, GT8 lo `M5_Set1_Questions.csv` undi.
