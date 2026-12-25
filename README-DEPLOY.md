@@ -1,3 +1,17 @@
+# Pro-NITTT V8.9.4 - Build Error Fix
+
+Baby, V8.9.3 Vercel build error fix chesa:
+- Error: Top-level await is not available in the configured target environment.
+- Reason: Comic page reader library (pdfjs-dist) ki ES2022 target kavali.
+- Fix: **vite.config.js** lo build target `es2022` set chesa.
+- Ee ZIP lo **vite.config.js kuda undi, adi tappakunda replace cheyyi.**
+- Migatha anni V8.9.3 features alage: Comic Next/Previous Page, Zoom, size display removed, tabs non-sticky.
+- **No new Supabase SQL.**
+
+Deploy: V8.9.4 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi.
+
+---
+
 # Pro-NITTT V8.9.3 - Comic Pages + Zoom Fix
 
 Baby, ee update lo:
