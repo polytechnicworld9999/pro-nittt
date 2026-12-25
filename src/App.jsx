@@ -375,6 +375,8 @@ export default function App() {
   const [comicPdfLoading, setComicPdfLoading] = useState(false)
   const [comicPdfError, setComicPdfError] = useState('')
   const [comicReaderWidth, setComicReaderWidth] = useState(0)
+  const [comicReaderHeight, setComicReaderHeight] = useState(0)
+  const [comicFsControls, setComicFsControls] = useState(false)
   const [leaderboard, setLeaderboard] = useState([])
   const [weakAttempts, setWeakAttempts] = useState([])
   const [packModule, setPackModule] = useState(1)
@@ -393,9 +395,16 @@ export default function App() {
   const comicPageScrollRef = useRef(null)
   const comicDocRef = useRef(null)
   const comicRenderTaskRef = useRef(null)
-  const comicTouchXRef = useRef(null)
+  const comicGestureRef = useRef(null)
+  const comicLastTouchRef = useRef(0)
+  const flashStageRef = useRef(null)
+  const slideStageRef = useRef(null)
+  const stageTouchXRef = useRef(null)
+  const stageSwipeAtRef = useRef(0)
   const [comicExpanded, setComicExpanded] = useState(false)
   const [comicFullscreen, setComicFullscreen] = useState(false)
+  const [immersiveKind, setImmersiveKind] = useState(null)
+  const [immersiveExpanded, setImmersiveExpanded] = useState(false)
 
   const member = useMemo(() => user ? {
     id: user.id, email: user.email,
@@ -448,14 +457,19 @@ export default function App() {
     }
   }, [isAdminRoute])
   useEffect(() => {
-    const onFullscreen = () => setComicFullscreen(Boolean(document.fullscreenElement))
+    const onFullscreen = () => { const fs = Boolean(document.fullscreenElement); setComicFullscreen(fs); if (!fs) { setComicZoom(100); setComicFsControls(false); setImmersiveKind(null); setImmersiveExpanded(false) } }
     document.addEventListener('fullscreenchange', onFullscreen)
     return () => document.removeEventListener('fullscreenchange', onFullscreen)
   }, [])
   useEffect(() => {
-    document.body.classList.toggle('comic-expanded-open', comicExpanded)
+    if (!(comicFullscreen || comicExpanded) || !comicFsControls) return
+    const t = setTimeout(() => setComicFsControls(false), 3000)
+    return () => clearTimeout(t)
+  }, [comicFullscreen, comicExpanded, comicFsControls])
+  useEffect(() => {
+    document.body.classList.toggle('comic-expanded-open', comicExpanded || immersiveExpanded)
     return () => document.body.classList.remove('comic-expanded-open')
-  }, [comicExpanded])
+  }, [comicExpanded, immersiveExpanded])
   useEffect(() => {
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
     if (standalone) setAppInstalled(true)
@@ -1666,7 +1680,8 @@ export default function App() {
     if (!reader) return
     try {
       if (document.fullscreenElement) { await document.exitFullscreen(); return }
-      if (comicExpanded) { setComicExpanded(false); return }
+      if (comicExpanded) { setComicExpanded(false); setComicZoom(100); setComicFsControls(false); return }
+      setComicZoom(100); setComicFsControls(true)
       if (reader.requestFullscreen) {
         try { await reader.requestFullscreen({ navigationUI: 'hide' }) }
         catch { await reader.requestFullscreen() }
@@ -1677,11 +1692,95 @@ export default function App() {
       setComicExpanded(true)
     }
   }
+  async function toggleImmersive(kind) {
+    const el = kind === 'flash' ? flashStageRef.current : slideStageRef.current
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return }
+      if (immersiveExpanded && immersiveKind === kind) { setImmersiveExpanded(false); setImmersiveKind(null); return }
+      if (!el) return
+      setImmersiveKind(kind)
+      if (el.requestFullscreen) {
+        try { await el.requestFullscreen({ navigationUI: 'hide' }) }
+        catch { await el.requestFullscreen() }
+      } else {
+        setImmersiveExpanded(true)
+      }
+    } catch {
+      setImmersiveExpanded(true)
+    }
+  }
+  function moveFlash(dir) {
+    if (!flashcards.length) return
+    setFlashIdx(i => (i + dir + flashcards.length) % flashcards.length)
+    setFlipped(false)
+  }
+  function moveSlide(dir) {
+    setSlidePlaying(false)
+    setSlideIdx(i => Math.max(0, Math.min(slides.length - 1, i + dir)))
+  }
+  function onStageTouchStart(e) { stageTouchXRef.current = e.touches[0]?.clientX ?? null }
+  function onStageTouchEnd(kind, e) {
+    const startX = stageTouchXRef.current
+    stageTouchXRef.current = null
+    if (startX === null) return
+    const endX = e.changedTouches[0]?.clientX ?? startX
+    if (Math.abs(startX - endX) <= 55) return
+    stageSwipeAtRef.current = Date.now()
+    const dir = startX - endX > 55 ? 1 : -1
+    if (kind === 'flash') moveFlash(dir)
+    else moveSlide(dir)
+  }
   function openComicIndex(index) {
     const parts = sortComicParts(comics[selectedModule.id] || [])
     if (!parts.length) return
     const safe = Math.max(0, Math.min(index, parts.length - 1))
     setComicIdx(safe); setComicPage(1); setComicZoom(100); save(comicResumeKey(selectedModule.id), parts[safe].part_no)
+  }
+  function comicTouchDistance(touches) {
+    const dx = touches[0].clientX - touches[1].clientX
+    const dy = touches[0].clientY - touches[1].clientY
+    return Math.hypot(dx, dy)
+  }
+  function onComicTouchStart(e) {
+    comicLastTouchRef.current = Date.now()
+    if (e.touches.length === 2) {
+      comicGestureRef.current = { type: 'pinch', distance: comicTouchDistance(e.touches), zoom: comicZoom }
+      return
+    }
+    const t = e.touches[0]
+    if (t) comicGestureRef.current = { type: 'touch', x: t.clientX, y: t.clientY, time: Date.now(), scrollLeft: comicPageScrollRef.current?.scrollLeft || 0, scrollTop: comicPageScrollRef.current?.scrollTop || 0 }
+  }
+  function onComicTouchMove(e) {
+    const g = comicGestureRef.current
+    if (!g) return
+    if (g.type === 'pinch' && e.touches.length === 2) {
+      if (g.distance > 0) setComicZoom(Math.max(50, Math.min(300, Math.round(g.zoom * comicTouchDistance(e.touches) / g.distance / 5) * 5)))
+      return
+    }
+    if (g.type === 'touch' && e.touches.length === 1 && comicZoom > 100 && (comicFullscreen || comicExpanded)) {
+      const t = e.touches[0]
+      const el = comicPageScrollRef.current
+      if (t && el) { el.scrollLeft = g.scrollLeft - (t.clientX - g.x); el.scrollTop = g.scrollTop - (t.clientY - g.y) }
+    }
+  }
+  function onComicTouchEnd(e) {
+    comicLastTouchRef.current = Date.now()
+    const g = comicGestureRef.current
+    if (!g) return
+    if (g.type === 'pinch') { if (e.touches.length === 0) comicGestureRef.current = null; return }
+    comicGestureRef.current = null
+    const t = e.changedTouches[0]
+    if (!t) return
+    const dx = t.clientX - g.x
+    const dy = t.clientY - g.y
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - g.time < 350) {
+      if (comicFullscreen || comicExpanded) setComicFsControls(v => !v)
+      return
+    }
+    if (comicZoom <= 100 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) setComicPage(page => Math.min(comicPageCount || page, page + 1))
+      else setComicPage(page => Math.max(1, page - 1))
+    }
   }
 
   async function readQuestionCsv(file, options = {}) {
@@ -2247,7 +2346,7 @@ export default function App() {
   useEffect(() => {
     const el = comicPageScrollRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const update = () => setComicReaderWidth(el.clientWidth)
+    const update = () => { setComicReaderWidth(el.clientWidth); setComicReaderHeight(el.clientHeight) }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(el)
@@ -2266,7 +2365,10 @@ export default function App() {
         if (cancelled) return
         const base = page.getViewport({ scale: 1 })
         const wrapWidth = comicReaderWidth || comicPageScrollRef.current?.clientWidth || 900
-        const fitWidth = Math.max(280, wrapWidth - 24)
+        const wrapHeight = comicReaderHeight || comicPageScrollRef.current?.clientHeight || 0
+        const immersive = comicFullscreen || comicExpanded
+        let fitWidth = Math.max(280, wrapWidth - (immersive ? 0 : 24))
+        if (immersive && wrapHeight) fitWidth = Math.min(fitWidth, wrapHeight * base.width / base.height)
         const cssWidth = fitWidth * comicZoom / 100
         const dpr = Math.min(window.devicePixelRatio || 1, 2)
         let scale = (cssWidth / base.width) * dpr
@@ -2285,7 +2387,7 @@ export default function App() {
     }
     renderComicPage()
     return () => { cancelled = true; if (comicRenderTaskRef.current) { try { comicRenderTaskRef.current.cancel() } catch {} } }
-  }, [comicPage, comicPageCount, comicZoom, comicReaderWidth, comicFullscreen, comicExpanded, selectedComic?.pdf_url])
+  }, [comicPage, comicPageCount, comicZoom, comicReaderWidth, comicReaderHeight, comicFullscreen, comicExpanded, selectedComic?.pdf_url])
 
   function playMusicTone(ctx, destination, freq, start, duration, volume, type = 'sine') {
     const osc = ctx.createOscillator(); const gain = ctx.createGain(); const filter = ctx.createBiquadFilter()
@@ -3083,9 +3185,11 @@ export default function App() {
         </div>}
 
         {activeTab === 'FlashCards' && card && (<div className="flash-wrap">
-          <div className="resource-head"><div><h2>🃏 FlashCards</h2><p>Tap the card to flip and reveal the answer.</p></div><span className="count-badge">{flashIdx + 1} / {flashcards.length}</span></div>
+          <div className="resource-head"><div><h2>🃏 FlashCards</h2><p>Tap the card to flip and reveal the answer.</p></div><div className="row"><span className="count-badge">{flashIdx + 1} / {flashcards.length}</span><button className="btn primary small-btn" onClick={() => toggleImmersive('flash')}>⛶ Full Screen</button></div></div>
           <div className="progress"><div style={{ width: ((flashIdx + 1) / flashcards.length * 100) + '%' }} /></div>
+          <div ref={flashStageRef} className={'immersive-stage' + (immersiveKind === 'flash' && immersiveExpanded ? ' immersive-expanded' : '')} onTouchStart={onStageTouchStart} onTouchEnd={e => onStageTouchEnd('flash', e)}>
           <div key={flashIdx + '-' + flipped} className={'flash color-' + ((flashIdx % 8) + 1) + (flipped ? ' flipped' : '')} onClick={() => {
+            if (Date.now() - stageSwipeAtRef.current < 400) return
             if (!flipped) { const next = { ...flashViewed, [selectedModule.id]: Math.max(flashViewed[selectedModule.id] || 0, flashIdx + 1) }; setFlashViewed(next); saveProgress(next, resourcesViewed) }
             setFlipped(!flipped)
           }}>
@@ -3094,9 +3198,16 @@ export default function App() {
             <h2>{flipped ? card.back : card.front}</h2>
             <p>{flipped ? (card.example ? 'Example: ' + card.example : 'Great! Tap again to see the question.') : 'Tap card to flip ✨'}</p>
           </div>
+          {immersiveKind === 'flash' && <>
+            <button className="comic-fs-arrow left" aria-label="Previous flashcard" onClick={e => { e.stopPropagation(); moveFlash(-1) }}>‹</button>
+            <button className="comic-fs-arrow right" aria-label="Next flashcard" onClick={e => { e.stopPropagation(); moveFlash(1) }}>›</button>
+            <div className="comic-fs-top show"><button className="comic-fs-exit" onClick={e => { e.stopPropagation(); toggleImmersive('flash') }}>✕ Exit Full Screen</button></div>
+            <div className="comic-fs-page show">{flashIdx + 1} / {flashcards.length}</div>
+          </>}
+          </div>
           <div className="row spread" style={{ marginTop: 14 }}>
-            <button className="btn" onClick={() => { setFlashIdx((flashIdx + flashcards.length - 1) % flashcards.length); setFlipped(false) }}>← Previous</button>
-            <button className="btn indigo" onClick={() => { setFlashIdx((flashIdx + 1) % flashcards.length); setFlipped(false) }}>Next FlashCard →</button>
+            <button className="btn" onClick={() => moveFlash(-1)}>← Previous</button>
+            <button className="btn indigo" onClick={() => moveFlash(1)}>Next FlashCard →</button>
           </div>
         </div>)}
 
@@ -3109,15 +3220,24 @@ export default function App() {
           <div className="summary-list">{(modResources.summary?.length ? [...modResources.summary].sort((a, b) => (a.sectionNo || 0) - (b.sectionNo || 0)) : selectedModule.topics.map((t, i) => ({ sectionNo: i + 1, heading: t, text: 'Understand the meaning, purpose and classroom application of ' + t + ' in Module ' + selectedModule.id + '.', keyPoints: 'Definition • Purpose • Application • Example' }))).map((r, i) => <section className={'summary-card color-' + ((i % 8) + 1)} key={i}><div className="summary-no">{i + 1}</div><div><h3>{r.heading}</h3><p>{r.text}</p>{r.keyPoints && <div className="key-points">🔑 <strong>Key points:</strong> {r.keyPoints}</div>}</div></section>)}</div>
         </div>}
         {activeTab === 'PPTs' && slide && <div className="slideshow-wrap">
-          <div className="resource-head"><div><h2>🎞️ PPT Slideshow</h2><p>Auto-play is ON. Each slide stays for 6 seconds.</p></div><span className={'play-status' + (slidePlaying ? ' playing' : '')}>{slidePlaying ? '▶ Playing' : '⏸ Paused'}</span></div>
+          <div className="resource-head"><div><h2>🎞️ PPT Slideshow</h2><p>Auto-play is ON. Each slide stays for 6 seconds.</p></div><div className="row"><span className={'play-status' + (slidePlaying ? ' playing' : '')}>{slidePlaying ? '▶ Playing' : '⏸ Paused'}</span><button className="btn primary small-btn" onClick={() => toggleImmersive('slide')}>⛶ Full Screen</button></div></div>
           <div className="slide-progress"><div style={{ width: ((slideIdx + 1) / slides.length * 100) + '%' }} /></div>
-          <section key={slideIdx} className={'slide-stage color-' + ((slideIdx % 8) + 1)}>
+          <div ref={slideStageRef} className={'immersive-stage' + (immersiveKind === 'slide' && immersiveExpanded ? ' immersive-expanded' : '')} onTouchStart={onStageTouchStart} onTouchEnd={e => onStageTouchEnd('slide', e)}>
+          <section key={slideIdx} className={'slide-stage color-' + ((slideIdx % 8) + 1)} onClick={() => { if (!immersiveKind && Date.now() - stageSwipeAtRef.current > 400) toggleImmersive('slide') }}>
             <span className="slide-count">{slideIdx + 1} / {slides.length}</span>
             <small>{slide.deck || 'Module ' + selectedModule.id + ' - ' + selectedModule.name}</small>
             <h2>{slide.title}</h2>
             <ul>{(slide.bullets || []).map((b, j) => <li key={j}><span>✓</span>{b}</li>)}</ul>
             {slide.examPoint && <div className="exam-point">🎯 <strong>Exam point:</strong> {slide.examPoint}</div>}
           </section>
+          {immersiveKind === 'slide' && <>
+            <button className="comic-fs-arrow left" aria-label="Previous slide" disabled={slideIdx <= 0} onClick={e => { e.stopPropagation(); moveSlide(-1) }}>‹</button>
+            <button className="comic-fs-arrow right" aria-label="Next slide" disabled={slideIdx >= slides.length - 1} onClick={e => { e.stopPropagation(); moveSlide(1) }}>›</button>
+            <div className="comic-fs-top show"><button className="comic-fs-exit" onClick={e => { e.stopPropagation(); toggleImmersive('slide') }}>✕ Exit Full Screen</button></div>
+            <div className="comic-fs-page show">{slideIdx + 1} / {slides.length}</div>
+            <button className="immersive-play" onClick={e => { e.stopPropagation(); if (slideIdx >= slides.length - 1 && !slidePlaying) { setSlideIdx(0); setSlidePlaying(true) } else setSlidePlaying(p => !p) }}>{slideIdx >= slides.length - 1 && !slidePlaying ? '↻ Replay' : slidePlaying ? '⏸ Pause' : '▶ Play'}</button>
+          </>}
+          </div>
           <div className="slide-controls">
             <button className="btn" disabled={slideIdx === 0} onClick={() => { setSlidePlaying(false); setSlideIdx(i => Math.max(0, i - 1)) }}>← Previous</button>
             {slideIdx >= slides.length - 1 && !slidePlaying ? <button className="btn primary" onClick={() => { setSlideIdx(0); setSlidePlaying(true) }}>↻ Replay Slideshow</button>
@@ -3157,11 +3277,19 @@ export default function App() {
             {selectedComic && <section ref={comicReaderRef} className={'comic-reader color-' + selectedModule.id + (comicExpanded ? ' comic-reader-expanded' : '') + (comicFullscreen ? ' comic-reader-fullscreen' : '')} onContextMenu={e => e.preventDefault()}>
               <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{selectedComic.title || 'Module ' + selectedModule.id + ' Comic - Part ' + selectedComic.part_no}</h2><p>{selectedComic.description || 'Read slowly, enjoy the story and remember the exam points.'}</p></div></div>
               {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. Unlock Module {selectedModule.id} once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
-                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 50} onClick={() => setComicZoom(z => Math.max(50, z - 25))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 250} onClick={() => setComicZoom(z => Math.min(250, z + 25))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
-                <div ref={comicPageScrollRef} className="comic-page-scroll" onTouchStart={e => { comicTouchXRef.current = e.touches[0]?.clientX ?? null }} onTouchEnd={e => { const startX = comicTouchXRef.current; comicTouchXRef.current = null; if (startX === null || comicZoom > 100) return; const endX = e.changedTouches[0]?.clientX ?? startX; if (startX - endX > 55) setComicPage(page => Math.min(comicPageCount || page, page + 1)); else if (endX - startX > 55) setComicPage(page => Math.max(1, page - 1)) }}>
-                  {comicPdfLoading && <div className="comic-page-status">Loading comic pages…</div>}
-                  {comicPdfError && <div className="error">{comicPdfError}</div>}
-                  <canvas ref={comicCanvasRef} className="comic-page-canvas" aria-label={'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no + ' Page ' + comicPage} />
+                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 50} onClick={() => setComicZoom(z => Math.max(50, z - 25))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 300} onClick={() => setComicZoom(z => Math.min(300, z + 25))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
+                <div className="comic-page-stage" onClick={() => { if ((comicFullscreen || comicExpanded) && Date.now() - comicLastTouchRef.current > 600) setComicFsControls(v => !v) }}>
+                  <div ref={comicPageScrollRef} className="comic-page-scroll" onTouchStart={onComicTouchStart} onTouchMove={onComicTouchMove} onTouchEnd={onComicTouchEnd}>
+                    {comicPdfLoading && <div className="comic-page-status">Loading comic pages…</div>}
+                    {comicPdfError && <div className="error">{comicPdfError}</div>}
+                    <canvas ref={comicCanvasRef} className="comic-page-canvas" aria-label={'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no + ' Page ' + comicPage} />
+                  </div>
+                  {(comicFullscreen || comicExpanded) && <>
+                    <button className="comic-fs-arrow left" aria-label="Previous page" disabled={comicPage <= 1 || comicPdfLoading} onClick={e => { e.stopPropagation(); setComicPage(page => Math.max(1, page - 1)) }}>‹</button>
+                    <button className="comic-fs-arrow right" aria-label="Next page" disabled={!comicPageCount || comicPage >= comicPageCount || comicPdfLoading} onClick={e => { e.stopPropagation(); setComicPage(page => Math.min(comicPageCount || page, page + 1)) }}>›</button>
+                    <div className={'comic-fs-top' + (comicFsControls ? ' show' : '')}><button className="comic-fs-exit" onClick={e => { e.stopPropagation(); toggleComicFullscreen() }}>✕ Exit Full Screen</button></div>
+                    <div className={'comic-fs-page' + (comicFsControls ? ' show' : '')}>Page {comicPage}{comicPageCount ? ' of ' + comicPageCount : ''}</div>
+                  </>}
                 </div>
                 <div className="comic-page-bar"><button className="btn" disabled={comicPage <= 1 || comicPdfLoading} onClick={() => setComicPage(page => Math.max(1, page - 1))}>← Previous Page</button><strong>Page {comicPage}{comicPageCount ? ' of ' + comicPageCount : ''}</strong><button className="btn indigo" disabled={!comicPageCount || comicPage >= comicPageCount || comicPdfLoading} onClick={() => setComicPage(page => Math.min(comicPageCount || page, page + 1))}>Next Page →</button></div>
               </>}

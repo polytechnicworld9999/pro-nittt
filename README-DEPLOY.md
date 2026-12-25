@@ -1,3 +1,33 @@
+# Pro-NITTT V8.9.6 - PPT + FlashCards Full Screen
+
+Baby, PPTs ki FlashCards ki kuda Full Screen pettanu:
+- FlashCards, PPTs rendu chotla **⛶ Full Screen** button undi. PPT slide meeda click chesina kuda Full Screen open avutundi.
+- Full Screen lo **card/slide matrame** peddaga, clean ga kanipistundi.
+- **Transparent arrows + swipe** tho next/previous card/slide.
+- FlashCard Full Screen lo kuda **tap cheste flip** avutundi.
+- PPT **auto-play Full Screen lo kuda** nadustundi, Play/Pause kuda undi.
+- Exit button chinna transparent pill ga kanipistundi, endukante FlashCard tap flip kosam vaduthunnam.
+- **No new Supabase SQL.**
+
+Deploy: V8.9.6 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi.
+
+---
+
+# Pro-NITTT V8.9.5 - Clean Fullscreen Comic
+
+Baby, nee suggestion prakaram fullscreen clean chesa:
+- Fullscreen lo **comic page matrame** kanipistundi, page cut avvakunda screen lopala full ga fit avutundi.
+- **Mod 1 Comic details, Zoom buttons, Prev/Next Page, Prev/Next Part** anni fullscreen lo kanipinchavu.
+- Left/right **transparent arrows** matrame untayi. Arrow tap chesina, swipe chesina page marutundi.
+- **Finger pinch** tho zoom in/out (50%-300%). Zoom chesaka finger drag cheste page move avutundi.
+- Screen meeda **tap cheste Exit Full Screen + Page number** kanipistayi, 3 seconds ki ave hide avutayi.
+- Normal view lo anni buttons alage untayi.
+- **No new Supabase SQL.**
+
+Deploy: V8.9.5 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi.
+
+---
+
 # Pro-NITTT V8.9.4 - Build Error Fix
 
 Baby, V8.9.3 Vercel build error fix chesa:

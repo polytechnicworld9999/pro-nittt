@@ -648,4 +648,47 @@ body.comic-expanded-open{ overflow:hidden; }
   .comic-page-bar .btn{padding:10px 12px}
   .comic-reader-expanded .comic-page-scroll,.comic-reader:fullscreen .comic-page-scroll{max-height:calc(100dvh - 320px)}
 }
+/* V8.9.5: clean fullscreen comic - page only, transparent arrows, pinch zoom, tap for exit */
+.comic-page-stage{position:relative}
+.comic-page-scroll{touch-action:pan-x pan-y}
+.comic-reader-expanded,.comic-reader:fullscreen{padding:0;background:#0f172a;overflow:hidden;border-radius:0}
+.comic-reader-expanded .comic-reader-head,.comic-reader:fullscreen .comic-reader-head,
+.comic-reader-expanded .comic-toolbar,.comic-reader:fullscreen .comic-toolbar,
+.comic-reader-expanded .comic-page-bar,.comic-reader:fullscreen .comic-page-bar,
+.comic-reader-expanded .comic-nav,.comic-reader:fullscreen .comic-nav{display:none}
+.comic-reader-expanded .comic-page-stage,.comic-reader:fullscreen .comic-page-stage{height:100dvh}
+.comic-reader-expanded .comic-page-scroll,.comic-reader:fullscreen .comic-page-scroll{height:100%;max-height:none;padding:0;border:0;border-radius:0;background:#0f172a;box-shadow:none;display:flex;touch-action:none}
+.comic-reader-expanded .comic-page-canvas,.comic-reader:fullscreen .comic-page-canvas{margin:auto;flex:none;border-radius:0;box-shadow:none}
+.comic-reader-expanded .comic-page-status,.comic-reader:fullscreen .comic-page-status{margin:auto}
+.comic-fs-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:46px;height:84px;border:0;border-radius:999px;background:rgba(15,23,42,.30);color:rgba(255,255,255,.92);font-size:44px;line-height:1;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);cursor:pointer}
+.comic-fs-arrow.left{left:10px}
+.comic-fs-arrow.right{right:10px}
+.comic-fs-arrow:disabled{opacity:.18;cursor:default}
+.comic-fs-top{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:6;opacity:0;pointer-events:none;transition:opacity .25s}
+.comic-fs-top.show{opacity:1;pointer-events:auto}
+.comic-fs-exit{border:0;border-radius:999px;padding:11px 16px;background:rgba(15,23,42,.55);color:#fff;font-weight:900;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
+.comic-fs-page{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;padding:7px 13px;border-radius:999px;background:rgba(15,23,42,.45);color:#fff;font-weight:900;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.comic-fs-page.show{opacity:1}
+@media(max-width:640px){
+  .comic-fs-arrow{width:40px;height:72px;font-size:38px}
+  .comic-fs-arrow.left{left:6px}
+  .comic-fs-arrow.right{right:6px}
+  .comic-reader-expanded .comic-page-scroll,.comic-reader:fullscreen .comic-page-scroll{max-height:none}
+}
+/* V8.9.6: PPT + FlashCards fullscreen */
+.immersive-stage{position:relative}
+.immersive-stage:fullscreen,.immersive-stage.immersive-expanded{background:#0f172a;overflow:hidden}
+.immersive-stage.immersive-expanded{position:fixed;inset:0;z-index:9999}
+.immersive-stage:fullscreen .flash,.immersive-stage.immersive-expanded .flash{height:100dvh;min-height:0;border-radius:0;padding:64px 76px;overflow:auto;justify-content:safe center}
+.immersive-stage:fullscreen .flash h2,.immersive-stage.immersive-expanded .flash h2{font-size:clamp(34px,7vw,64px);max-width:1050px}
+.immersive-stage:fullscreen .flash p,.immersive-stage.immersive-expanded .flash p{font-size:clamp(19px,3.5vw,28px);max-width:950px}
+.immersive-stage:fullscreen .slide-stage,.immersive-stage.immersive-expanded .slide-stage{height:100dvh;min-height:0;border-radius:0;padding:60px 84px;overflow:auto}
+.immersive-stage:fullscreen .slide-stage h2,.immersive-stage.immersive-expanded .slide-stage h2{font-size:clamp(38px,7vw,68px);max-width:1100px}
+.immersive-stage:fullscreen .slide-stage li,.immersive-stage.immersive-expanded .slide-stage li{font-size:clamp(18px,3vw,26px);padding:18px 20px}
+.immersive-stage:fullscreen .slide-count,.immersive-stage.immersive-expanded .slide-count{display:none}
+.immersive-play{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:999px;padding:11px 16px;background:rgba(15,23,42,.55);color:#fff;font-weight:900;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
+@media(max-width:640px){
+  .immersive-stage:fullscreen .flash,.immersive-stage.immersive-expanded .flash{padding:56px 54px}
+  .immersive-stage:fullscreen .slide-stage,.immersive-stage.immersive-expanded .slide-stage{padding:54px 56px}
+}
 
