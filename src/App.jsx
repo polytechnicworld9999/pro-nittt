@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as XLSX from 'xlsx'
 import { supabase } from './supabaseClient.js'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const UPI_ID = 'pronittt@okicici'
 
@@ -369,6 +370,11 @@ export default function App() {
   const [comicMismatchConfirm, setComicMismatchConfirm] = useState(false)
   const [comicIdx, setComicIdx] = useState(0)
   const [comicZoom, setComicZoom] = useState(100)
+  const [comicPage, setComicPage] = useState(1)
+  const [comicPageCount, setComicPageCount] = useState(0)
+  const [comicPdfLoading, setComicPdfLoading] = useState(false)
+  const [comicPdfError, setComicPdfError] = useState('')
+  const [comicReaderWidth, setComicReaderWidth] = useState(0)
   const [leaderboard, setLeaderboard] = useState([])
   const [weakAttempts, setWeakAttempts] = useState([])
   const [packModule, setPackModule] = useState(1)
@@ -383,6 +389,11 @@ export default function App() {
   const [podcastDur, setPodcastDur] = useState(0)
   const audioRef = useRef(null)
   const comicReaderRef = useRef(null)
+  const comicCanvasRef = useRef(null)
+  const comicPageScrollRef = useRef(null)
+  const comicDocRef = useRef(null)
+  const comicRenderTaskRef = useRef(null)
+  const comicTouchXRef = useRef(null)
   const [comicExpanded, setComicExpanded] = useState(false)
   const [comicFullscreen, setComicFullscreen] = useState(false)
 
@@ -960,9 +971,9 @@ export default function App() {
   function currentCounts(moduleId, type, setNo = 1) {
     if (type === 'questions') { const range = practiceRange(setNo); return { Questions: currentSnapshot(moduleId, type, setNo)?.length || 0, GrandTest: Number(setNo), SetNo: Number(setNo), PracticeQuizzes: range[0] + '-' + range[1] } }
     if (type === 'resources') return resourceCounts(resourcesData[moduleId])
-    if (type === 'comics') { const part = currentSnapshot(moduleId, type, setNo); return part ? { PartNo: Number(setNo), SetNo: Number(setNo), Size: formatBytes(part.file_size) } : { PartNo: Number(setNo), SetNo: Number(setNo) } }
+    if (type === 'comics') { const part = currentSnapshot(moduleId, type, setNo); return part ? { PartNo: Number(setNo), SetNo: Number(setNo) } : { PartNo: Number(setNo), SetNo: Number(setNo) } }
     const pod = podcasts[moduleId]
-    return pod ? { Duration: formatTime(pod.duration_seconds), Size: formatBytes(pod.file_size) } : {}
+    return pod ? { Duration: formatTime(pod.duration_seconds) } : {}
   }
   function currentItemCount(moduleId, type, setNo = 1) {
     if (type === 'questions') return currentSnapshot(moduleId, type, setNo)?.length || 0
@@ -1524,7 +1535,7 @@ export default function App() {
       let historyWarning = ''
       if (podcastFile) {
         const archiveError = await archiveCurrentUpload(adminModule, 'podcast', 'replaced', 'replaced')
-        const recordError = await recordNewUpload(adminModule, 'podcast', podcastFile.name, 1, { Duration: formatTime(duration), Size: formatBytes(fileSize) }, saved.data || row, storagePath)
+        const recordError = await recordNewUpload(adminModule, 'podcast', podcastFile.name, 1, { Duration: formatTime(duration) }, saved.data || row, storagePath)
         historyWarning = archiveError || recordError
         await refreshUploadHistory()
       }
@@ -1621,7 +1632,7 @@ export default function App() {
         const saved = await supabase.from('module_comics').upsert(row, { onConflict: 'module_id,part_no' }).select().maybeSingle()
         if (saved.error) throw saved.error
         const archiveError = await archiveCurrentUpload(adminModule, 'comics', 'replaced', 'replaced', item.partNo)
-        const recordError = await recordNewUpload(adminModule, 'comics', item.file.name, 1, { PartNo: item.partNo, SetNo: item.partNo, Size: formatBytes(item.file.size) }, saved.data || row, storagePath)
+        const recordError = await recordNewUpload(adminModule, 'comics', item.file.name, 1, { PartNo: item.partNo, SetNo: item.partNo }, saved.data || row, storagePath)
         if (archiveError || recordError) warnings.push('Part ' + item.partNo + ': ' + (archiveError || recordError))
         savedRows.push(saved.data || row)
       }
@@ -1670,7 +1681,7 @@ export default function App() {
     const parts = sortComicParts(comics[selectedModule.id] || [])
     if (!parts.length) return
     const safe = Math.max(0, Math.min(index, parts.length - 1))
-    setComicIdx(safe); save(comicResumeKey(selectedModule.id), parts[safe].part_no)
+    setComicIdx(safe); setComicPage(1); setComicZoom(100); save(comicResumeKey(selectedModule.id), parts[safe].part_no)
   }
 
   async function readQuestionCsv(file, options = {}) {
@@ -2203,6 +2214,79 @@ export default function App() {
     return () => clearTimeout(t)
   }, [activeTab, view, slidePlaying, slideIdx, slides.length])
 
+  useEffect(() => {
+    let cancelled = false
+    let task = null
+    const url = activeTab === 'Comics' && view === 'module' && selectedComic && !comicLocked ? selectedComic.pdf_url : ''
+    if (!url) { comicDocRef.current = null; setComicPageCount(0); setComicPdfLoading(false); return }
+    setComicPdfLoading(true); setComicPdfError(''); setComicPage(1); setComicPageCount(0)
+    const loadComicPdf = async () => {
+      try {
+        const pdfjsLib = await import('pdfjs-dist')
+        if (cancelled) return
+        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+        task = pdfjsLib.getDocument({ url, withCredentials: false })
+        const doc = await task.promise
+        if (cancelled) { try { doc.destroy() } catch {} return }
+        comicDocRef.current = doc
+        setComicPageCount(doc.numPages)
+        setComicPdfLoading(false)
+      } catch (err) {
+        if (!cancelled) { setComicPdfLoading(false); setComicPdfError('Comic pages load avvaledu. Internet check chesi, Comics tab malli open cheyyandi.') }
+      }
+    }
+    loadComicPdf()
+    return () => {
+      cancelled = true
+      if (comicRenderTaskRef.current) { try { comicRenderTaskRef.current.cancel() } catch {} }
+      if (task) { try { task.destroy() } catch {} }
+      if (comicDocRef.current) { try { comicDocRef.current.destroy() } catch {} comicDocRef.current = null }
+    }
+  }, [activeTab, view, selectedComic?.pdf_url, comicLocked])
+
+  useEffect(() => {
+    const el = comicPageScrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = () => setComicReaderWidth(el.clientWidth)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [activeTab, comicLocked, selectedComic?.pdf_url, comicFullscreen, comicExpanded])
+
+  useEffect(() => {
+    const doc = comicDocRef.current
+    const canvas = comicCanvasRef.current
+    if (!doc || !canvas || !comicPageCount) return
+    let cancelled = false
+    const renderComicPage = async () => {
+      try {
+        if (comicRenderTaskRef.current) { try { comicRenderTaskRef.current.cancel() } catch {} }
+        const page = await doc.getPage(Math.max(1, Math.min(comicPage, comicPageCount)))
+        if (cancelled) return
+        const base = page.getViewport({ scale: 1 })
+        const wrapWidth = comicReaderWidth || comicPageScrollRef.current?.clientWidth || 900
+        const fitWidth = Math.max(280, wrapWidth - 24)
+        const cssWidth = fitWidth * comicZoom / 100
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+        let scale = (cssWidth / base.width) * dpr
+        if (base.width * scale > 2600) scale = 2600 / base.width
+        const viewport = page.getViewport({ scale })
+        canvas.width = Math.floor(viewport.width)
+        canvas.height = Math.floor(viewport.height)
+        canvas.style.width = cssWidth + 'px'
+        canvas.style.height = (cssWidth * base.height / base.width) + 'px'
+        const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport })
+        comicRenderTaskRef.current = renderTask
+        await renderTask.promise
+      } catch (err) {
+        if (!cancelled && err?.name !== 'RenderingCancelledException') setComicPdfError('Ee comic page open avvaledu. Next Page / Previous Page try cheyyandi.')
+      }
+    }
+    renderComicPage()
+    return () => { cancelled = true; if (comicRenderTaskRef.current) { try { comicRenderTaskRef.current.cancel() } catch {} } }
+  }, [comicPage, comicPageCount, comicZoom, comicReaderWidth, comicFullscreen, comicExpanded, selectedComic?.pdf_url])
+
   function playMusicTone(ctx, destination, freq, start, duration, volume, type = 'sine') {
     const osc = ctx.createOscillator(); const gain = ctx.createGain(); const filter = ctx.createBiquadFilter()
     osc.type = type; osc.frequency.value = freq; filter.type = 'lowpass'; filter.frequency.value = 1800
@@ -2721,7 +2805,7 @@ export default function App() {
               </div>
               <div className="card podcast-upload-card">
                 <h3>3. 🎧 Podcast Audio</h3>
-                <p className="muted">File name example: M{adminModule}_Podcast.mp3<br />Current: {podcasts[adminModule] ? podcasts[adminModule].title + ' - ' + formatTime(podcasts[adminModule].duration_seconds) + ' - ' + formatBytes(podcasts[adminModule].file_size) + ' - Updated ' + new Date(podcasts[adminModule].updated_at).toLocaleString() : 'No podcast uploaded yet'}</p>
+                <p className="muted">File name example: M{adminModule}_Podcast.mp3<br />Current: {podcasts[adminModule] ? podcasts[adminModule].title + ' - ' + formatTime(podcasts[adminModule].duration_seconds) + ' - Updated ' + new Date(podcasts[adminModule].updated_at).toLocaleString() : 'No podcast uploaded yet'}</p>
                 <p className="muted">MP3, M4A, WAV or OGG. Maximum 50 MB. Best: MP3 64-96 kbps, around 30 minutes.</p>
                 <label>Podcast Title</label>
                 <input value={podcastTitle} onChange={e => setPodcastTitle(e.target.value)} placeholder={'Module ' + adminModule + ' Podcast - Important Points in 30 Minutes'} />
@@ -2729,7 +2813,7 @@ export default function App() {
                 <textarea rows="3" value={podcastDesc} onChange={e => setPodcastDesc(e.target.value)} placeholder="What important topics are covered in this podcast?" />
                 <label>Audio File</label>
                 <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" onChange={e => { const file = e.target.files[0]; e.target.value = ''; if (file) selectPodcastFile(file) }} />
-                {podcastFile && <div className="success">Selected: {podcastFile.name} - {formatBytes(podcastFile.size)}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
+                {podcastFile && <div className="success">Selected: {podcastFile.name}{podcastDuration ? ' - Duration ' + formatTime(podcastDuration) : ''}</div>}
                 {podcastFile && detectFileModule(podcastFile.name) && detectFileModule(podcastFile.name) !== adminModule && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> The file name looks like Module {detectFileModule(podcastFile.name)}, but Module {adminModule} is selected.<label className="check-label"><input type="checkbox" checked={podcastMismatchConfirm} onChange={e => setPodcastMismatchConfirm(e.target.checked)} /> Yes, this file is correct for Module {adminModule}. Publish it.</label></div>}
                 {podcasts[adminModule]?.audio_url && <audio className="admin-audio" controls controlsList="nodownload" disablePictureInPicture preload="metadata" src={podcasts[adminModule].audio_url} onContextMenu={e => e.preventDefault()} />}
                 <div className="row" style={{ marginTop: 14 }}>
@@ -2750,9 +2834,9 @@ export default function App() {
                 <textarea rows="3" value={comicDesc} onChange={e => setComicDesc(e.target.value)} placeholder="Which chapters and important concepts are covered in this comic part?" />
                 <label>Comic PDF File(s)</label>
                 <input type="file" accept="application/pdf,.pdf" multiple disabled={comicUploading} onChange={e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) selectComicFiles(files) }} />
-                {comicFiles.length > 0 && <div className="success"><strong>Selected {comicFiles.length} PDF{comicFiles.length === 1 ? '' : 's'}:</strong>{comicFiles.map(file => <div key={file.name + file.size}>💬 Part {detectComicPart(file.name) || (comicFiles.length === 1 ? comicPartNo : '?')} - {file.name} - {formatBytes(file.size)}{detectFileModule(file.name) ? ' - File Module ' + detectFileModule(file.name) : ''}</div>)}</div>}
+                {comicFiles.length > 0 && <div className="success"><strong>Selected {comicFiles.length} PDF{comicFiles.length === 1 ? '' : 's'}:</strong>{comicFiles.map(file => <div key={file.name + file.size}>💬 Part {detectComicPart(file.name) || (comicFiles.length === 1 ? comicPartNo : '?')} - {file.name}{detectFileModule(file.name) ? ' - File Module ' + detectFileModule(file.name) : ''}</div>)}</div>}
                 {comicFiles.some(file => detectFileModule(file.name) && detectFileModule(file.name) !== adminModule) && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> One or more file names look like another module, but Module {adminModule} is selected.<label className="check-label"><input type="checkbox" checked={comicMismatchConfirm} onChange={e => setComicMismatchConfirm(e.target.checked)} /> Yes, these PDFs are correct for Module {adminModule}. Publish them.</label></div>}
-                {(comics[adminModule] || []).length > 0 && <div className="admin-comic-list">{sortComicParts(comics[adminModule]).map(part => <div className="admin-comic-row" key={part.part_no}><div><strong>💬 Part {part.part_no}</strong><span>{part.title || part.file_name} • {formatBytes(part.file_size)}</span></div><div className="row"><a className="btn small-btn" href={part.pdf_url} target="_blank" rel="noreferrer">Open PDF</a><button className="btn small-btn" disabled={comicUploading} onClick={() => { setComicPartNo(part.part_no); setComicTitle(part.title || ''); setComicDesc(part.description || ''); setMessage('Module ' + adminModule + ' Comic Part ' + part.part_no + ' selected for replace/update. Choose the corrected PDF and publish.') }}>Replace</button><button className="btn danger-btn small-btn" disabled={comicUploading || historyBusy} onClick={() => removeComicPart(part.part_no)}>Remove</button></div></div>)}</div>}
+                {(comics[adminModule] || []).length > 0 && <div className="admin-comic-list">{sortComicParts(comics[adminModule]).map(part => <div className="admin-comic-row" key={part.part_no}><div><strong>💬 Part {part.part_no}</strong><span>{part.title || part.file_name}</span></div><div className="row"><a className="btn small-btn" href={part.pdf_url} target="_blank" rel="noreferrer">Open PDF</a><button className="btn small-btn" disabled={comicUploading} onClick={() => { setComicPartNo(part.part_no); setComicTitle(part.title || ''); setComicDesc(part.description || ''); setMessage('Module ' + adminModule + ' Comic Part ' + part.part_no + ' selected for replace/update. Choose the corrected PDF and publish.') }}>Replace</button><button className="btn danger-btn small-btn" disabled={comicUploading || historyBusy} onClick={() => removeComicPart(part.part_no)}>Remove</button></div></div>)}</div>}
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn primary" disabled={comicUploading} onClick={publishComics}>{comicUploading ? 'Uploading Comic PDF...' : comicFiles.length ? 'Upload & Publish Comic Part' + (comicFiles.length === 1 ? '' : 's') : 'Update Comic Details'}</button>
                   {comicFiles.length > 0 && <button className="btn" disabled={comicUploading} onClick={() => { setComicFiles([]); setComicMismatchConfirm(false) }}>Clear Selection</button>}
@@ -3071,11 +3155,15 @@ export default function App() {
               return <button key={part.part_no} className={'comic-part-btn' + (index === activeIndex ? ' active' : '') + (locked ? ' locked' : '')} onClick={() => openComicIndex(index)}><span>{locked ? '🔒' : '💬'}</span><strong>Part {part.part_no}</strong><small>{locked ? 'Lifetime Pack' : Number(part.part_no) === 1 ? 'Free' : 'Unlocked'}</small></button>
             })}</div>
             {selectedComic && <section ref={comicReaderRef} className={'comic-reader color-' + selectedModule.id + (comicExpanded ? ' comic-reader-expanded' : '') + (comicFullscreen ? ' comic-reader-fullscreen' : '')} onContextMenu={e => e.preventDefault()}>
-              <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{selectedComic.title || 'Module ' + selectedModule.id + ' Comic - Part ' + selectedComic.part_no}</h2><p>{selectedComic.description || 'Read slowly, enjoy the story and remember the exam points.'}</p></div><span className="count-badge">{formatBytes(selectedComic.file_size)}</span></div>
+              <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{selectedComic.title || 'Module ' + selectedModule.id + ' Comic - Part ' + selectedComic.part_no}</h2><p>{selectedComic.description || 'Read slowly, enjoy the story and remember the exam points.'}</p></div></div>
               {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. Unlock Module {selectedModule.id} once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
-                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 70} onClick={() => setComicZoom(z => Math.max(70, z - 15))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 160} onClick={() => setComicZoom(z => Math.min(160, z + 15))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
-                <div className="comic-frame-scroll"><iframe key={selectedComic.pdf_url} className="comic-frame" title={selectedComic.title || 'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no} src={selectedComic.pdf_url + '#toolbar=0&navpanes=0&scrollbar=1&view=FitH'} style={{ width: comicZoom + '%' }} loading="lazy" draggable={false} onContextMenu={e => e.preventDefault()} /></div>
-                <p className="muted comic-help">Read inside Pro-NITTT only. Tap <strong>Full Screen Here</strong> to read full screen on this same page, without opening another tab.</p>
+                <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 50} onClick={() => setComicZoom(z => Math.max(50, z - 25))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 250} onClick={() => setComicZoom(z => Math.min(250, z + 25))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
+                <div ref={comicPageScrollRef} className="comic-page-scroll" onTouchStart={e => { comicTouchXRef.current = e.touches[0]?.clientX ?? null }} onTouchEnd={e => { const startX = comicTouchXRef.current; comicTouchXRef.current = null; if (startX === null || comicZoom > 100) return; const endX = e.changedTouches[0]?.clientX ?? startX; if (startX - endX > 55) setComicPage(page => Math.min(comicPageCount || page, page + 1)); else if (endX - startX > 55) setComicPage(page => Math.max(1, page - 1)) }}>
+                  {comicPdfLoading && <div className="comic-page-status">Loading comic pages…</div>}
+                  {comicPdfError && <div className="error">{comicPdfError}</div>}
+                  <canvas ref={comicCanvasRef} className="comic-page-canvas" aria-label={'Module ' + selectedModule.id + ' Comic Part ' + selectedComic.part_no + ' Page ' + comicPage} />
+                </div>
+                <div className="comic-page-bar"><button className="btn" disabled={comicPage <= 1 || comicPdfLoading} onClick={() => setComicPage(page => Math.max(1, page - 1))}>← Previous Page</button><strong>Page {comicPage}{comicPageCount ? ' of ' + comicPageCount : ''}</strong><button className="btn indigo" disabled={!comicPageCount || comicPage >= comicPageCount || comicPdfLoading} onClick={() => setComicPage(page => Math.min(comicPageCount || page, page + 1))}>Next Page →</button></div>
               </>}
               <div className="row spread comic-nav"><button className="btn" disabled={Math.min(comicIdx, selectedComics.length - 1) <= 0} onClick={() => openComicIndex(Math.min(comicIdx, selectedComics.length - 1) - 1)}>← Previous Part</button><strong>Part {selectedComic.part_no} of {selectedComics.length}</strong><button className="btn indigo" disabled={Math.min(comicIdx, selectedComics.length - 1) >= selectedComics.length - 1} onClick={() => openComicIndex(Math.min(comicIdx, selectedComics.length - 1) + 1)}>Next Part →</button></div>
             </section>}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pro-nittt-v8-9-2'
+const CACHE_NAME = 'pro-nittt-v8-9-3'
 const APP_SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png', '/og-image.png']
 
 self.addEventListener('install', event => {

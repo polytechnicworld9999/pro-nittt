@@ -1,3 +1,19 @@
+# Pro-NITTT V8.9.3 - Comic Pages + Zoom Fix
+
+Baby, ee update lo:
+- Comics lo **Previous Page / Next Page** buttons, **Page 1 of N** display vachayi. First page matrame kadu, anni pages chudochu.
+- **Zoom - / +** ippudu nijanga pani chestundi: 50% nundi 250% varaku. Reset = 100%.
+- 100% zoom lo left/right swipe chesina page marutundi.
+- Comic / Podcast **file size (48 MB lanti) display teesesanu**.
+- "Read inside Pro-NITTT only..." line teesesanu.
+- Module open chesaka PPTs / Comics / Practice Quizzes / Grand Test section **sticky ga undadu**, scroll cheste paiki vellipotundi.
+- Full Screen ade page lone open avutundi.
+- **No new Supabase SQL.** package.json kuda replace cheyyali, endukante comic page reader ki pdfjs-dist add chesa. Vercel automatic ga install chestundi.
+
+Deploy: V8.9.3 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi.
+
+---
+
 # Pro-NITTT V8.9.2 - Content Only Inside App/Web
 
 Baby, ee update tho learner content **mana App/Web lo matrame chudali / vinalli**:
