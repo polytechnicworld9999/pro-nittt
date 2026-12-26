@@ -1,3 +1,45 @@
+# Pro-NITTT V8.9.9 - Summary Video (YouTube Embed)
+
+Baby, module-wise Summary Video add chesesanu:
+- Learner module page lo **🎬 Summary Video** tab vachindi, Podcast tarvata, Comics mundu.
+- Admin Upload page lo **5. Summary Video (YouTube)** card vachindi. YouTube link paste cheste **preview** kanipistundi, Publish cheste learner player lo embed avutundi.
+- Title & Description **automatic**, nuvvu link matrame paste cheyyi.
+- Summary Video **andariki free** ga pettanu.
+- YouTube lo upload chesetappudu **Public leda Unlisted** petti, **embedding ON** unchali.
+- **SQL okkasari run cheyyali:** `supabase-update-v8-9-9-summary-video.sql`
+- **PhonePe test link ala ne unchanu** baby, gateway vachaka aa link tho update cheddam.
+
+Deploy: V8.9.9 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi. Tarvata Supabase lo paina SQL run cheyyi.
+
+---
+
+# Pro-NITTT V8.9.8 - Auto Comic Title & Description
+
+Baby, all 8 modules Comic Title & Description nene update chesesanu:
+- **36 comic parts** ki titles, descriptions ready: M1-4, M2-5, M3-4, M4-5, M5-4, M6-4, M7-6, M8-4 parts.
+- Nuvvu **just Comic PDF upload** cheste chalu, title & description automatic ga save avutayi.
+- Admin lo manual Title/Description boxes teesesanu, **auto preview** kanipistundi.
+- Already upload chesina parts ki kuda learner side **kotha title & description** kanipistayi.
+- SQL run cheyyalsina avasaram ledu. Kavali ante optional SQL ZIP lo undi.
+
+Deploy: V8.9.8 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi.
+
+---
+
+# Pro-NITTT V8.9.7 - PhonePe Test Payment
+
+Baby, PhonePe Business test link ni Module/Pack payment modal lo pettanu:
+- **QR code** display avutundi, scan cheste test payment page open avutundi.
+- **Open PhonePe Test Payment** button tap cheste PhonePe payment page/app open avutundi.
+- **Copy Test Payment Link** kuda undi.
+- Ee link **25 Dec 2026, 11:54 PM IST ki expire** avutundi, ventane test cheyyi.
+- Test payment ayyaka **I Have Paid** tap cheste pack activate avutundi.
+- **No new Supabase SQL.**
+
+Deploy: V8.9.7 Changed Files ZIP lo files GitHub lo same paths lo replace chesi Vercel deploy cheyyi. `public/phonepe-test-qr.png` kuda upload cheyyali.
+
+---
+
 # Pro-NITTT V8.9.6 - PPT + FlashCards Full Screen
 
 Baby, PPTs ki FlashCards ki kuda Full Screen pettanu:

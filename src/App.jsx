@@ -4,6 +4,8 @@ import { supabase } from './supabaseClient.js'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const UPI_ID = 'pronittt@okicici'
+const PHONEPE_TEST_PAYMENT_LINK = 'https://mercury-uat.phonepe.com/transact/uat_v3?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVzT24iOjE3OTgyMjMwNDg0MjksIm1lcmNoYW50SWQiOiJNMjM0RFdZODBNR0NTIiwibWVyY2hhbnRPcmRlcklkIjoiT01QTDI2MTIyNTE3MjQwODQyNzE0MzgzOTYifQ.AYkxQC5QVRXY1hrhdmGEcdd71zpQLT7SZ8NkHhixGjI'
+const PHONEPE_TEST_EXPIRES = '25 Dec 2026, 11:54 PM IST'
 
 const MODULES = [
   { id: 1, name: 'Orientation towards Technical Education & Curriculum Aspects', topics: ['Technical education system', 'Curriculum design', 'Outcome based education', 'NBA accreditation', 'Curriculum aspects', 'Industry relevance'] },
@@ -15,6 +17,92 @@ const MODULES = [
   { id: 7, name: 'Creative Problem Solving, Innovation and Meaningful Research and Development', topics: ['Creative thinking', 'Problem solving', 'Innovation', 'Research methods', 'R and D', 'Patents and publications'] },
   { id: 8, name: 'Institutional Management & Administrative Procedures', topics: ['Institutional management', 'Leadership', 'Administrative procedures', 'Quality assurance', 'Governance', 'Accreditation processes'] }
 ]
+
+const COMIC_METADATA = {
+  1: {
+    1: { title: "Technical Education, Institutes & Quality Assurance", total: 4, sections: ["Technical Education and Structure", "Institutes and National Agencies", "Quality Assurance in Higher Education"] },
+    2: { title: "Domains of Learning, Bloom Taxonomy & Objectives", total: 4, sections: ["Three Domains of Learning", "Revised Bloom and Other Taxonomies", "Instructional Objectives"] },
+    3: { title: "Learning Outcomes, Learners & Motivation", total: 4, sections: ["Learning Outcomes", "Learning and Instruction", "Learner Characteristics and Motivation"] },
+    4: { title: "21st Century Learning & Curriculum Evaluation", total: 4, sections: ["Alternative Modes and 21st Century Learning", "Curriculum Aspects, Implementation and Evaluation", "Curriculum Implementation, Monitoring and Evaluation"] },
+  },
+  2: {
+    1: { title: "Professional Teachers, Mentoring & Sustainable Happiness", total: 5, sections: ["Technical Teachers as Professionals", "Mentoring, Counselling and Social Responsibility", "Sustainable Happiness and Prosperity"] },
+    2: { title: "Harmony, Values, Attitudes & Ethics", total: 5, sections: ["Harmony with Oneself", "Harmony with Family, Society and Nature", "Values, Attitudes and Ethics"] },
+    3: { title: "Value Education, Integrity & Code of Conduct", total: 5, sections: ["Value Education and Self-Exploration", "Professional Values, Netiquettes and Academic Integrity", "Ethical Conflict and Code of Conduct"] },
+    4: { title: "Sustainability, Panch-Tatva & the 5Rs", total: 5, sections: ["Development, Poverty and Panch-tatva", "Sustainable Development and Environmental Ethics", "Approaches: Cradle to Cradle, 5Rs and Organisational Culture"] },
+    5: { title: "Guru-Shishya Parampara & Professional Societies", total: 5, sections: ["Additional Notes: Guru-Shishya Parampara", "Additional Notes: Professional Societies and Supplementary Updates"] },
+  },
+  3: {
+    1: { title: "Classroom Communication, Listening & Speaking", total: 4, sections: ["Classroom Communication", "Listening Skills", "Speaking Skills"] },
+    2: { title: "Reading, Writing & Communication Barriers", total: 4, sections: ["Reading Skills", "Writing and Non-Technical Writing", "Barriers to Communication"] },
+    3: { title: "Active Learning, Media & Digital Media", total: 4, sections: ["Active Learning", "Role of Media", "Digital Media"] },
+    4: { title: "Board Work, Feedback & 4W 1H Assessment", total: 4, sections: ["Use of Board", "Feedback Types", "4W 1H and Assessment"] },
+  },
+  4: {
+    1: { title: "Analysing Curriculum & Supporting Learning (L1-L4)", total: 5, sections: ["L1-L2: Analysing the Curriculum and Mapping Content", "L3-L4: Selecting Strategies and Supporting Learning"] },
+    2: { title: "Teaching Models & Instructional Methods (L5-L8)", total: 5, sections: ["L5-L6: Teaching Models and Why Variety Is Necessary", "L7-L8: Strategies and Basic Instructional Methods"] },
+    3: { title: "Advanced Methods, Blended Learning & Media (L9-L12)", total: 5, sections: ["L9 Advanced Instructional Methods", "L10 Blended and Flipped Learning Approach", "L11-L12 Need and Classification of Instructional Media"] },
+    4: { title: "Designing Resources & Planning Sessions (L13-L16)", total: 5, sections: ["L13-L14 Designing Resources, Media and Board Work", "L15-L16 Planning a Session and Improving It Through Feedback"] },
+    5: { title: "Labs, Delivery, ICT & Practicum (L17-L21)", total: 5, sections: ["L17 Planning Laboratory, Workshop and Industry-Based Instruction", "L18-L19 Organised Delivery and Formative Assessment", "L20 Managing Students, Resources, Time and ICT", "L21 Practicum, Presentation and Feedback"] },
+  },
+  5: {
+    1: { title: "TEL Foundations, LMS & Lab Environments", total: 4, sections: ["Unit 1: Meaning, Learners and the Teacher in TEL", "Unit 1: NEP, Theories, Benefits and Preparedness", "Unit 2: Foundations, Planning and SAMR", "Unit 2: Tools, LMS and Laboratory Environments"] },
+    2: { title: "Creating Resources & Digital Assessment", total: 4, sections: ["Unit 3: Creating Resources and Choosing Technology", "Unit 3: Gamification, Documentaries and Open Resources", "Unit 4: Assessment Purpose, Types and Tool Selection", "Unit 4: Digital Tools for Feedback, Evidence and Reflection"] },
+    3: { title: "Blended Learning, AI, OER & Copyright", total: 4, sections: ["Unit 5: Blended and Flipped Classroom", "Unit 5: AI, Personalisation and Readiness", "Unit 6: Digital Literacy, OER and Creative Commons", "Unit 6: Copyright Practice, Research Identity and Integrity"] },
+    4: { title: "Social Media, MOOCs & Implementing TEL", total: 4, sections: ["Unit 7: Social Media, Web 2.0 Tools, Communities and Webinars", "Unit 7: MOOCs and Lifelong Self-Learning", "Unit 8: Designing Integrated Technology-Enabled Learning", "Unit 8: Implementing, Managing and Improving TEL"] },
+  },
+  6: {
+    1: { title: "Assessment Concepts & Question Complexity", total: 4, sections: ["Unit 1: Core Concepts and Forms of Assessment", "Unit 1: Questioning and Functional Role of Assessment", "Unit 2: Planning with Four Questions", "Unit 2: Mapping Question Complexity"] },
+    2: { title: "Test Construction & Table of Specifications", total: 4, sections: ["Unit 3: Assessment Procedures and Types", "Unit 3: Test Construction and Item Types", "Unit 4: Table of Specifications and Its Structure", "Unit 4: Designing a Question Paper from the TOS"] },
+    3: { title: "Performance Assessment, Rubrics & Reliability", total: 4, sections: ["Unit 5: Performance Assessment and Basic Tools", "Unit 5: Rubric Design, Scoring and Applications", "Unit 6: Validity, Reliability and Validation", "Unit 6: Estimating Reliability and Interpreting Scores"] },
+    4: { title: "Item Analysis, Interpretation & Exam Integrity", total: 4, sections: ["Unit 7: Difficulty, Discrimination and Distractors", "Unit 7: Norm-Referenced and Criterion-Referenced Interpretation", "Unit 8: Purpose and Selection of Software Tools", "Unit 8: Integration, Performance and Examination Integrity"] },
+  },
+  7: {
+    1: { title: "Creative Problem Solving: Concept to Design", total: 6, sections: ["Unit 1: Creative Problem Solving - Concept, Process and Design"] },
+    2: { title: "Innovation & R&D Through Team Work", total: 6, sections: ["Unit 1: Innovation Concept Types and Process - Concept, Types and Models", "Unit 1: Innovation Concept Types and Process - Process, Environment and Benefits", "Unit 1: R&D Through Team Work"] },
+    3: { title: "Research Introduction, Literature & Problem Selection", total: 6, sections: ["Unit 2: Research in Technical Education An Introduction", "Unit 2: Review of Related Literature", "Unit 2: Selecting and Defining Research Problem"] },
+    4: { title: "Descriptive, Experimental & Action Research", total: 6, sections: ["Unit 2: Descriptive Research - Survey, Case Study and Content Analysis", "Unit 2: Experimental Research, Control and Validity", "Unit 2: Undertaking Action Research"] },
+    5: { title: "Sampling, Instruments & Data Collection", total: 6, sections: ["Unit 2: Sampling Techniques", "Unit 2: Measuring Instruments", "Unit 2: Collection of Data"] },
+    6: { title: "Data Analysis, Proposal & Research Report", total: 6, sections: ["Unit 2: Analysis of Data", "Unit 2: Writing/Formulating a Research Proposal", "Unit 2: Writing a Research Report and Evaluating Research Report"] },
+  },
+  8: {
+    1: { title: "Institutional Management, Planning & Organising", total: 4, sections: ["Unit 8.1: Introduction to Institutional Management", "Unit 8.2: Institutional Planning", "Unit 8.3: Strategic Planning for Future Growth and Development", "Unit 8.4: Organising for Optimisation"] },
+    2: { title: "Partnering, Staffing, Promotion & Finance", total: 4, sections: ["Unit 8.5: Organising: Partnering for Success", "Unit 8.6: Staffing with Relevant Human Resources", "Unit 8.7: Promotion, compensation, and conduct for job satisfaction", "Unit 8.8: Financial management and purchase procedures"] },
+    3: { title: "Academic Leadership, Communication & Mentoring", total: 4, sections: ["Unit 8.9: Academic Leadership", "Unit 8.10: Directing Through Institutional Communication", "Unit 8.11: Mentoring, Coaching and Counseling for Higher Performance", "Unit 8.12: Planned Change, Creativity and Innovation"] },
+    4: { title: "Goals, Monitoring, Appraisal & Academic Audit", total: 4, sections: ["Unit 8.13: Management of Goals, Time and Attitudes", "Unit 8.14: Monitoring and Controlling for Higher Performance", "Unit 8.15: Performance Appraisal and Management", "Unit 8.16: Institutional Evaluation and Academic Audit"] },
+  },
+}
+function comicAutoMeta(moduleId, partNo) {
+  const meta = COMIC_METADATA[Number(moduleId)]?.[Number(partNo)]
+  if (meta) return { title: meta.title, description: 'Part ' + partNo + ' of ' + meta.total + ' • Covers ' + meta.sections.join('; ') + '. Read the story slowly, connect each concept with classroom practice and remember the exam points.' }
+  const mod = MODULES.find(item => item.id === Number(moduleId))
+  return { title: 'Module ' + moduleId + ' Comic - Part ' + partNo, description: 'Covers important concepts of Module ' + moduleId + (mod ? ' - ' + mod.name : '') + '. Read the story slowly, connect each concept with classroom practice and remember the exam points.' }
+}
+function comicDisplayTitle(part, moduleId) {
+  if (COMIC_METADATA[Number(moduleId)]?.[Number(part?.part_no)]) return comicAutoMeta(moduleId, part.part_no).title
+  return part?.title || comicAutoMeta(moduleId, part?.part_no || 1).title
+}
+function comicDisplayDescription(part, moduleId) {
+  if (COMIC_METADATA[Number(moduleId)]?.[Number(part?.part_no)]) return comicAutoMeta(moduleId, part.part_no).description
+  return part?.description || comicAutoMeta(moduleId, part?.part_no || 1).description
+}
+function youtubeVideoId(value) {
+  const text = String(value || '').trim()
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text
+  const match = text.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)
+  return match ? match[1] : ''
+}
+function youtubeEmbedUrl(value) {
+  const id = youtubeVideoId(value)
+  return id ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0' : ''
+}
+function summaryVideoAutoMeta(moduleId) {
+  const mod = MODULES.find(item => item.id === Number(moduleId))
+  return {
+    title: 'Module ' + moduleId + ' Summary Video' + (mod ? ' - ' + mod.name : ''),
+    description: 'Watch the complete Module ' + moduleId + ' summary in one video' + (mod ? ': ' + mod.topics.join(', ') : '') + '. Pause, note the exam points and revise again before your Grand Test.'
+  }
+}
 
 const SCHEDULE = [
   ['Friday', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 1', 'Orientation towards Technical Education & Curriculum Aspects'],
@@ -44,7 +132,7 @@ const BANNERS = [
 ]
 
 const BANNER_ICONS = ['🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '👑', '🔥', '🎧', '💬', '⚡', '📱']
-const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
+const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Summary Video': '🎬 Summary Video', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
 const FEEDBACK_CATEGORIES = [
@@ -306,6 +394,7 @@ export default function App() {
   const [quizNow, setQuizNow] = useState(Date.now())
   const [reviewFilter, setReviewFilter] = useState('all')
   const [payment, setPayment] = useState(null)
+  const [phonePeCopied, setPhonePeCopied] = useState(false)
   const [profileForm, setProfileForm] = useState({})
   const [isAdmin, setIsAdmin] = useState(false)
   const [adminChecked, setAdminChecked] = useState(false)
@@ -364,8 +453,6 @@ export default function App() {
   const [comicsError, setComicsError] = useState('')
   const [comicFiles, setComicFiles] = useState([])
   const [comicPartNo, setComicPartNo] = useState(1)
-  const [comicTitle, setComicTitle] = useState('')
-  const [comicDesc, setComicDesc] = useState('')
   const [comicUploading, setComicUploading] = useState(false)
   const [comicMismatchConfirm, setComicMismatchConfirm] = useState(false)
   const [comicIdx, setComicIdx] = useState(0)
@@ -381,6 +468,10 @@ export default function App() {
   const [weakAttempts, setWeakAttempts] = useState([])
   const [packModule, setPackModule] = useState(1)
   const [podcasts, setPodcasts] = useState({})
+  const [summaryVideos, setSummaryVideos] = useState({})
+  const [summaryVideosError, setSummaryVideosError] = useState('')
+  const [videoLink, setVideoLink] = useState('')
+  const [videoUploading, setVideoUploading] = useState(false)
   const [podcastFile, setPodcastFile] = useState(null)
   const [podcastTitle, setPodcastTitle] = useState('')
   const [podcastDesc, setPodcastDesc] = useState('')
@@ -525,6 +616,13 @@ export default function App() {
       } else {
         setComicsError('Comics are not ready in Supabase yet. Run supabase-update-v8-9-comics.sql once, then refresh.')
       }
+      const vid = await supabase.from('module_summary_videos').select('*')
+      if (!vid.error) {
+        const next = {}; (vid.data || []).forEach(row => { next[row.module_id] = row })
+        setSummaryVideos(next); setSummaryVideosError('')
+      } else {
+        setSummaryVideosError('Summary Video is not ready in Supabase yet. Run supabase-update-v8-9-9-summary-video.sql once, then refresh.')
+      }
       const r = await supabase.from('module_resources').select('*')
       if (!r.error) {
         const next = {}; const meta = {}
@@ -593,6 +691,7 @@ export default function App() {
     setPodcastTitle(current?.title || 'Module ' + adminModule + ' Podcast - Important Points in 30 Minutes')
     setPodcastDesc(current?.description || 'Listen to all important points of Module ' + adminModule + ' on the go.')
   }, [adminModule, podcasts[adminModule]?.updated_at])
+  useEffect(() => { setVideoLink(summaryVideos[adminModule]?.youtube_url || '') }, [adminModule, summaryVideos[adminModule]?.updated_at])
   async function loadAdminData() {
     if (!supabase) return
     try {
@@ -1216,7 +1315,7 @@ export default function App() {
   function chooseTab(tab) {
     setActiveTab(tab); setFlashIdx(0); setFlipped(false); setSlideIdx(0); setSlidePlaying(tab === 'PPTs')
     if (tab === 'Comics') setComicIdx(comicResumeIndex(selectedModule.id))
-    if (member && ['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Comics'].includes(tab)) {
+    if (member && ['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Summary Video', 'Comics'].includes(tab)) {
       const key = selectedModule.id + ':' + tab
       const next = Array.from(new Set([...resourcesViewed, key])); setResourcesViewed(next); saveProgress(flashViewed, next)
     }
@@ -1567,6 +1666,40 @@ export default function App() {
     const target = activeUploadFor(adminModule, 'podcast')
     if (target) setDeleteTarget(target)
   }
+  async function publishSummaryVideo() {
+    setError(''); setMessage('')
+    if (!supabase) { setError('Supabase is not configured.'); return }
+    const videoId = youtubeVideoId(videoLink)
+    if (!videoId) { setError('Please paste a correct YouTube link. Examples: https://www.youtube.com/watch?v=VIDEO_ID or https://youtu.be/VIDEO_ID'); return }
+    setVideoUploading(true)
+    try {
+      const auto = summaryVideoAutoMeta(adminModule)
+      const row = { module_id: adminModule, title: auto.title, description: auto.description, youtube_url: 'https://www.youtube.com/watch?v=' + videoId, video_id: videoId, updated_at: new Date().toISOString(), updated_by: user?.email || '' }
+      const saved = await supabase.from('module_summary_videos').upsert(row).select().maybeSingle()
+      if (saved.error) throw saved.error
+      setSummaryVideos(prev => ({ ...prev, [adminModule]: saved.data || row })); setSummaryVideosError('')
+      setMessage('Module ' + adminModule + ' Summary Video published successfully. Learners can now watch it from the Summary Video tab.')
+      logActivity('Summary Video published', 'Module ' + adminModule)
+    } catch (err) {
+      setError((err.message || 'Summary Video publish failed.') + ' If this is the first Summary Video, run supabase-update-v8-9-9-summary-video.sql in Supabase SQL Editor.')
+    }
+    setVideoUploading(false)
+  }
+  async function removeSummaryVideo() {
+    if (!summaryVideos[adminModule]) return
+    if (!window.confirm('Remove Module ' + adminModule + ' Summary Video from the learner side?\n\nThe YouTube video will not be deleted. Only the link in Pro-NITTT will be removed.')) return
+    setError(''); setMessage(''); setVideoUploading(true)
+    try {
+      const deleted = await supabase.from('module_summary_videos').delete().eq('module_id', adminModule)
+      if (deleted.error) throw deleted.error
+      setSummaryVideos(prev => { const next = { ...prev }; delete next[adminModule]; return next })
+      setVideoLink(''); setMessage('Module ' + adminModule + ' Summary Video removed from the learner side.')
+      logActivity('Summary Video removed', 'Module ' + adminModule)
+    } catch (err) {
+      setError((err.message || 'Summary Video remove failed.') + ' Run supabase-update-v8-9-9-summary-video.sql in Supabase SQL Editor.')
+    }
+    setVideoUploading(false)
+  }
   function podcastPositionKey(moduleId) { return 'pronittt_podcast_' + (user?.id || 'guest') + '_' + moduleId }
   function onPodcastLoaded() {
     const audio = audioRef.current; if (!audio) return
@@ -1612,11 +1745,12 @@ export default function App() {
       if (!current) { setError('Please select a comic PDF first. Example file name: Module' + adminModule + '-Part1-Comic.pdf'); return }
       setComicUploading(true)
       try {
-        const row = { ...current, title: comicTitle.trim() || current.title, description: comicDesc.trim() || current.description || '', updated_at: new Date().toISOString(), updated_by: user?.email || '' }
+        const auto = comicAutoMeta(adminModule, comicPartNo)
+        const row = { ...current, title: auto.title, description: auto.description, updated_at: new Date().toISOString(), updated_by: user?.email || '' }
         const saved = await supabase.from('module_comics').upsert(row, { onConflict: 'module_id,part_no' }).select().maybeSingle()
         if (saved.error) throw saved.error
         setComics(prev => ({ ...prev, [adminModule]: sortComicParts((prev[adminModule] || []).map(part => Number(part.part_no) === Number(comicPartNo) ? (saved.data || row) : part)) }))
-        setMessage('Module ' + adminModule + ' Comic Part ' + comicPartNo + ' title and description updated successfully.')
+        setMessage('Module ' + adminModule + ' Comic Part ' + comicPartNo + ' auto title and description updated successfully.')
       } catch (err) {
         setError((err.message || 'Comic update failed.') + ' Run supabase-update-v8-9-comics.sql in Supabase SQL Editor, then try again.')
       }
@@ -1640,9 +1774,8 @@ export default function App() {
         const uploaded = await supabase.storage.from('comics').upload(storagePath, item.file, { contentType: 'application/pdf', upsert: false })
         if (uploaded.error) throw uploaded.error
         const pdfUrl = supabase.storage.from('comics').getPublicUrl(storagePath).data.publicUrl
-        const baseTitle = comicTitle.trim()
-        const title = baseTitle ? (planned.length > 1 && !/part\s*\d+/i.test(baseTitle) ? baseTitle + ' - Part ' + item.partNo : baseTitle) : 'Module ' + adminModule + ' Comic - Part ' + item.partNo
-        const row = { module_id: adminModule, part_no: item.partNo, title, description: comicDesc.trim(), file_name: item.file.name, pdf_url: pdfUrl, storage_path: storagePath, file_size: item.file.size, updated_at: new Date().toISOString(), updated_by: user?.email || '' }
+        const auto = comicAutoMeta(adminModule, item.partNo)
+        const row = { module_id: adminModule, part_no: item.partNo, title: auto.title, description: auto.description, file_name: item.file.name, pdf_url: pdfUrl, storage_path: storagePath, file_size: item.file.size, updated_at: new Date().toISOString(), updated_by: user?.email || '' }
         const saved = await supabase.from('module_comics').upsert(row, { onConflict: 'module_id,part_no' }).select().maybeSingle()
         if (saved.error) throw saved.error
         const archiveError = await archiveCurrentUpload(adminModule, 'comics', 'replaced', 'replaced', item.partNo)
@@ -2280,6 +2413,7 @@ export default function App() {
   const selectedWeakTopics = weakTopics.filter(x => x.moduleId === selectedModule.id)
   const grandAttemptCount = new Set(attempts.filter(a => a.type === 'grand').map(a => a.moduleId + '-' + (a.setNo || a.quizNo || 1))).size
   const selectedPodcast = podcasts[selectedModule.id]
+  const selectedSummaryVideo = summaryVideos[selectedModule.id]
   const selectedQuestionSets = activeQuestionSets(selectedModule.id, true)
   const selectedRealQuestionSets = activeQuestionSets(selectedModule.id)
   const canFullPodcast = selectedModule.id === 1 || hasPack(selectedModule.id)
@@ -2508,6 +2642,14 @@ export default function App() {
       <p className="muted">{payment.title}</p>
       <p style={{ fontSize: 34, fontWeight: 900, margin: '14px 0' }}>Rs.{payment.amount}/-</p>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
+      {payment.type.includes('pack') && <div className="phonepe-test-box">
+        <strong>🧪 PhonePe Business Test Payment</strong>
+        <p>Scan this QR code, or tap the button to open the PhonePe test payment page.</p>
+        <img className="phonepe-qr" src="/phonepe-test-qr.png" alt="PhonePe test payment QR code" />
+        <a className="btn phonepe-btn" href={PHONEPE_TEST_PAYMENT_LINK} target="_blank" rel="noreferrer">Open PhonePe Test Payment</a>
+        <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={async () => { try { await navigator.clipboard.writeText(PHONEPE_TEST_PAYMENT_LINK); setPhonePeCopied(true) } catch {} }}>{phonePeCopied ? '✅ Test Link Copied' : 'Copy Test Payment Link'}</button>
+        <small>Test link only. Expires {PHONEPE_TEST_EXPIRES}. After test payment, tap “I Have Paid” below to activate.</small>
+      </div>}
       <p className="muted">Pay using any UPI app to:</p><p data-allow-copy style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
       <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
       <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
@@ -2930,18 +3072,28 @@ export default function App() {
                 {comicsError && <div className="error">{comicsError}</div>}
                 <label>Part Number (for one PDF without Part in file name / title update)</label>
                 <input type="number" min="1" max="99" value={comicPartNo} onChange={e => setComicPartNo(Math.min(99, Math.max(1, Number(e.target.value) || 1)))} />
-                <label>Comic Title (optional)</label>
-                <input value={comicTitle} onChange={e => setComicTitle(e.target.value)} placeholder={'Module ' + adminModule + ' Comic - Full Chapter Story'} />
-                <label>Comic Description (optional)</label>
-                <textarea rows="3" value={comicDesc} onChange={e => setComicDesc(e.target.value)} placeholder="Which chapters and important concepts are covered in this comic part?" />
+                <div className="comic-auto-meta"><strong>✨ Auto Comic Title & Description</strong><span>{comicAutoMeta(adminModule, comicPartNo).title}</span><p>{comicAutoMeta(adminModule, comicPartNo).description}</p><small>Ready for all 8 modules, 36 comic parts. Just upload the Comic PDF, title and description are filled automatically.</small></div>
                 <label>Comic PDF File(s)</label>
                 <input type="file" accept="application/pdf,.pdf" multiple disabled={comicUploading} onChange={e => { const files = Array.from(e.target.files || []); e.target.value = ''; if (files.length) selectComicFiles(files) }} />
-                {comicFiles.length > 0 && <div className="success"><strong>Selected {comicFiles.length} PDF{comicFiles.length === 1 ? '' : 's'}:</strong>{comicFiles.map(file => <div key={file.name + file.size}>💬 Part {detectComicPart(file.name) || (comicFiles.length === 1 ? comicPartNo : '?')} - {file.name}{detectFileModule(file.name) ? ' - File Module ' + detectFileModule(file.name) : ''}</div>)}</div>}
+                {comicFiles.length > 0 && <div className="success"><strong>Selected {comicFiles.length} PDF{comicFiles.length === 1 ? '' : 's'}:</strong>{comicFiles.map(file => { const partNo = detectComicPart(file.name) || (comicFiles.length === 1 ? comicPartNo : null); return <div key={file.name + file.size}>💬 Part {partNo || '?'} - {file.name}{detectFileModule(file.name) ? ' - File Module ' + detectFileModule(file.name) : ''}{partNo ? <><br /><small>✨ {comicAutoMeta(adminModule, partNo).title}</small></> : null}</div> })}</div>}
                 {comicFiles.some(file => detectFileModule(file.name) && detectFileModule(file.name) !== adminModule) && <div className="warning-box">⚠️ <strong>Wrong module warning:</strong> One or more file names look like another module, but Module {adminModule} is selected.<label className="check-label"><input type="checkbox" checked={comicMismatchConfirm} onChange={e => setComicMismatchConfirm(e.target.checked)} /> Yes, these PDFs are correct for Module {adminModule}. Publish them.</label></div>}
-                {(comics[adminModule] || []).length > 0 && <div className="admin-comic-list">{sortComicParts(comics[adminModule]).map(part => <div className="admin-comic-row" key={part.part_no}><div><strong>💬 Part {part.part_no}</strong><span>{part.title || part.file_name}</span></div><div className="row"><a className="btn small-btn" href={part.pdf_url} target="_blank" rel="noreferrer">Open PDF</a><button className="btn small-btn" disabled={comicUploading} onClick={() => { setComicPartNo(part.part_no); setComicTitle(part.title || ''); setComicDesc(part.description || ''); setMessage('Module ' + adminModule + ' Comic Part ' + part.part_no + ' selected for replace/update. Choose the corrected PDF and publish.') }}>Replace</button><button className="btn danger-btn small-btn" disabled={comicUploading || historyBusy} onClick={() => removeComicPart(part.part_no)}>Remove</button></div></div>)}</div>}
+                {(comics[adminModule] || []).length > 0 && <div className="admin-comic-list">{sortComicParts(comics[adminModule]).map(part => <div className="admin-comic-row" key={part.part_no}><div><strong>💬 Part {part.part_no}</strong><span>{comicDisplayTitle(part, adminModule)}</span><small>{comicDisplayDescription(part, adminModule)}</small></div><div className="row"><a className="btn small-btn" href={part.pdf_url} target="_blank" rel="noreferrer">Open PDF</a><button className="btn small-btn" disabled={comicUploading} onClick={() => { setComicPartNo(part.part_no); setMessage('Module ' + adminModule + ' Comic Part ' + part.part_no + ' selected for replace/update. Title and description are automatic. Choose the corrected PDF and publish.') }}>Replace</button><button className="btn danger-btn small-btn" disabled={comicUploading || historyBusy} onClick={() => removeComicPart(part.part_no)}>Remove</button></div></div>)}</div>}
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn primary" disabled={comicUploading} onClick={publishComics}>{comicUploading ? 'Uploading Comic PDF...' : comicFiles.length ? 'Upload & Publish Comic Part' + (comicFiles.length === 1 ? '' : 's') : 'Update Comic Details'}</button>
                   {comicFiles.length > 0 && <button className="btn" disabled={comicUploading} onClick={() => { setComicFiles([]); setComicMismatchConfirm(false) }}>Clear Selection</button>}
+                </div>
+              </div>
+              <div className="card video-upload-card">
+                <h3>5. 🎬 Summary Video (YouTube)</h3>
+                <p className="muted">Upload the video to YouTube first (Public or Unlisted, keep <strong>embedding ON</strong>), then paste the link here. Title and description are automatic.<br />Current: {summaryVideos[adminModule] ? 'Published - Updated ' + new Date(summaryVideos[adminModule].updated_at).toLocaleString() : 'No Summary Video published yet'}<br /><strong>Learner access:</strong> Free for all learners in the Summary Video tab.</p>
+                {summaryVideosError && <div className="error">{summaryVideosError}</div>}
+                <div className="comic-auto-meta"><strong>✨ Auto Video Title & Description</strong><span>{summaryVideoAutoMeta(adminModule).title}</span><p>{summaryVideoAutoMeta(adminModule).description}</p><small>Just paste the YouTube link and publish.</small></div>
+                <label>YouTube Video Link</label>
+                <input value={videoLink} onChange={e => setVideoLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=VIDEO_ID" />
+                {videoLink.trim() && (youtubeVideoId(videoLink) ? <><div className="success">✅ YouTube video detected. Preview:</div><div className="video-embed-wrap" style={{ marginTop: 12 }}><iframe src={youtubeEmbedUrl(videoLink)} title={'Module ' + adminModule + ' Summary Video preview'} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div></> : <div className="error">This does not look like a YouTube link. Paste a youtube.com/watch, youtu.be, shorts or live link.</div>)}
+                <div className="row" style={{ marginTop: 14 }}>
+                  <button className="btn primary" disabled={videoUploading} onClick={publishSummaryVideo}>{videoUploading ? 'Publishing...' : summaryVideos[adminModule] ? 'Update Summary Video' : 'Publish Summary Video'}</button>
+                  {summaryVideos[adminModule] && <button className="btn" disabled={videoUploading} onClick={removeSummaryVideo}>Remove Summary Video</button>}
                 </div>
               </div>
             </div>
@@ -3163,7 +3315,7 @@ export default function App() {
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All Comic Parts + all current/future Grand Tests • Unlimited attempts</div>
           : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Comic Parts + Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
-        <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Comics', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
+        <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Summary Video', 'Comics', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
         {activeTab === 'MindMap' && <div className="card mindmap">
           <div className="resource-head"><div><h2>🌳 MindMap Tree</h2><p>Tap <strong>+</strong> to open each branch. Tap again to close.</p></div><div className="row"><button className="btn indigo" onClick={() => { const next = {}; mindTree.forEach(x => { next[x.branch] = true }); setOpenBranches(next) }}>Expand All</button><button className="btn" onClick={() => { const next = {}; mindTree.forEach(x => { next[x.branch] = false }); setOpenBranches(next); setOpenSubs({}) }}>Collapse All</button></div></div>
@@ -3265,6 +3417,18 @@ export default function App() {
           </section> : <div className="card mastery-card"><span>🎙️</span><div><h3>Podcast coming soon</h3><p>Module {selectedModule.id} podcast is being prepared. Meanwhile revise with FlashCards and CheatSheets.</p></div><button className="btn primary" onClick={() => chooseTab('FlashCards')}>Open FlashCards</button></div>}
         </div>}
 
+        {activeTab === 'Summary Video' && <div className="video-wrap">
+          <div className="resource-head"><div><h2>🎬 Summary Video</h2><p>Watch the full module summary in one video. Pause, note exam points and revise.</p></div><span className="count-badge">{selectedSummaryVideo ? '▶ Watch Now' : 'Coming Soon'}</span></div>
+          {summaryVideosError && <div className="error">{summaryVideosError}</div>}
+          {selectedSummaryVideo && youtubeEmbedUrl(selectedSummaryVideo.video_id || selectedSummaryVideo.youtube_url) ? <section className={'video-player color-' + selectedModule.id}>
+            <span className="module-no">MODULE {selectedModule.id} SUMMARY VIDEO</span>
+            <h2>{selectedSummaryVideo.title || summaryVideoAutoMeta(selectedModule.id).title}</h2>
+            <p>{selectedSummaryVideo.description || summaryVideoAutoMeta(selectedModule.id).description}</p>
+            <div className="video-embed-wrap"><iframe src={youtubeEmbedUrl(selectedSummaryVideo.video_id || selectedSummaryVideo.youtube_url)} title={'Module ' + selectedModule.id + ' Summary Video'} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
+            <div className="podcast-meta" style={{ marginTop: 14 }}><span>🎁 Free for all learners</span><span>⏸️ Pause and note exam points</span><span>🏆 Then attempt a Grand Test</span></div>
+          </section> : <div className="card mastery-card"><span>🎬</span><div><h3>Summary Video coming soon</h3><p>Module {selectedModule.id} summary video is being prepared. Meanwhile revise with the Summary and FlashCards.</p></div><button className="btn primary" onClick={() => chooseTab('Summary')}>Open Summary</button></div>}
+        </div>}
+
         {activeTab === 'Comics' && <div className="comic-wrap">
           <div className="resource-head"><div><h2>💬 Comic Stories</h2><p>Learn full chapters page by page in colourful comic style. {'Part 1 is free. Part 2 onwards opens with the Lifetime Pack.'}</p></div><span className="count-badge">{selectedComics.length ? selectedComics.length + ' Part' + (selectedComics.length === 1 ? '' : 's') : 'Coming Soon'}</span></div>
           {comicsError && <div className="error">{comicsError}</div>}
@@ -3275,7 +3439,7 @@ export default function App() {
               return <button key={part.part_no} className={'comic-part-btn' + (index === activeIndex ? ' active' : '') + (locked ? ' locked' : '')} onClick={() => openComicIndex(index)}><span>{locked ? '🔒' : '💬'}</span><strong>Part {part.part_no}</strong><small>{locked ? 'Lifetime Pack' : Number(part.part_no) === 1 ? 'Free' : 'Unlocked'}</small></button>
             })}</div>
             {selectedComic && <section ref={comicReaderRef} className={'comic-reader color-' + selectedModule.id + (comicExpanded ? ' comic-reader-expanded' : '') + (comicFullscreen ? ' comic-reader-fullscreen' : '')} onContextMenu={e => e.preventDefault()}>
-              <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{selectedComic.title || 'Module ' + selectedModule.id + ' Comic - Part ' + selectedComic.part_no}</h2><p>{selectedComic.description || 'Read slowly, enjoy the story and remember the exam points.'}</p></div></div>
+              <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{comicDisplayTitle(selectedComic, selectedModule.id)}</h2><p>{comicDisplayDescription(selectedComic, selectedModule.id)}</p></div></div>
               {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. Unlock Module {selectedModule.id} once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
                 <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 50} onClick={() => setComicZoom(z => Math.max(50, z - 25))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 300} onClick={() => setComicZoom(z => Math.min(300, z + 25))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
                 <div className="comic-page-stage" onClick={() => { if ((comicFullscreen || comicExpanded) && Date.now() - comicLastTouchRef.current > 600) setComicFsControls(v => !v) }}>
