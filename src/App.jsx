@@ -347,13 +347,14 @@ function LegalPage({ type }) {
   return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
       <h1>{privacy ? 'Privacy Policy' : 'Terms of Service'}</h1>
-      <p className="muted">Pro-NITTT - Last updated: 18 December 2026</p>
+      <p className="muted">Pro-NITTT - Last updated: 27 December 2026</p>
       {privacy ? (<>
         <h3>Information we collect</h3><p>When you sign in with Google, we receive your name and email address. You may optionally add your mobile or WhatsApp number, department, college, city, state and teaching experience. We also save your learning progress, quiz attempts and unlocked tests.</p>
         <h3>How we use information</h3><p>We use this information to provide your Pro-NITTT account, save your progress across devices, unlock purchased quizzes and tests, improve learning content and contact you about the service.</p>
         <h3>Payments</h3><p>Payments are made through UPI apps. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
         <h3>Leaderboard</h3><p>To motivate learners, the public leaderboard may show your display name in short form, department, leaderboard points, attempts and best Grand Test score. Your email, mobile number and college are not shown on the leaderboard.</p>
-        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel.</p>
+        <h3>Emails</h3><p>We may send account emails such as a welcome message, Grand Test result, pack activation confirmation and progress reminders to your registered email address. Progress reminder emails include an unsubscribe link. You can also contact us to stop reminder emails.</p>
+        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel. Transactional emails are delivered through our email service provider.</p>
         <h3>Your choices</h3><p>You can update your profile in the app. For account or data deletion requests, contact us by email.</p>
       </>) : (<>
         <h3>Service</h3><p>Pro-NITTT provides learning resources, practice quizzes and grand tests to help Technical Teachers prepare for the 8 AICTE NITTT modules.</p>
@@ -663,10 +664,15 @@ export default function App() {
     if (!supabase) return
     try {
       let p = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle()
+      let isNewProfile = false
       if (!p.data && !p.error) {
         const inserted = await supabase.from('profiles').upsert({ id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '' }).select().maybeSingle()
         p = inserted
+        isNewProfile = Boolean(inserted.data)
       }
+      const profileCreatedAt = p.data?.created_at ? new Date(p.data.created_at).getTime() : 0
+      const isRecentProfile = profileCreatedAt && (Date.now() - profileCreatedAt < 7 * 24 * 60 * 60 * 1000)
+      if (isNewProfile || isRecentProfile) sendEmailEvent('welcome', { name: u.user_metadata?.full_name || u.user_metadata?.name || '' })
       if (p.data) setProfile(p.data)
       const a = await supabase.from('attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false })
       if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at, durationSeconds: x.duration_seconds, allowedSeconds: x.allowed_seconds, extraSeconds: x.extra_seconds })))
@@ -1311,6 +1317,19 @@ export default function App() {
   function logActivity(action, details) {
     try { if (supabase && user) supabase.from('activities').insert({ user_id: user.id, email: user.email, action, details }).then(() => {}, () => {}) } catch {}
   }
+  async function sendEmailEvent(type, payload = {}) {
+    try {
+      if (!supabase) return
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      await fetch('/api/email-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ type, ...payload })
+      })
+    } catch {}
+  }
   function saveProgress(nextFlash, nextResources) {
     cacheUser({ flashViewed: nextFlash, resourcesViewed: nextResources })
     try { if (supabase && user) supabase.from('user_progress').upsert({ user_id: user.id, flash_viewed: nextFlash, resources_viewed: nextResources, updated_at: new Date().toISOString() }).then(() => {}, () => {}) } catch {}
@@ -1387,6 +1406,9 @@ export default function App() {
     try { supabase.from('unlocks').upsert({ user_id: user.id, unlock_key: payment.key }).then(() => {}, () => {}) } catch {}
     try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
     logActivity('Unlocked', payment.title)
+    if (payment.type === 'module-pack' || payment.type === 'all-pack') {
+      sendEmailEvent('pack-activated', { key: payment.key, title: payment.title, amount: payment.amount, mrp: payment.mrp })
+    }
     const p = payment; setPayment(null)
     if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo, p.setNo)
     else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
@@ -1446,6 +1468,26 @@ export default function App() {
     } catch {}
     try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
     logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length + ' time ' + formatTime(durationSeconds) + (extraSeconds ? ' extra +' + formatTime(extraSeconds) : ''))
+    if (quiz.type === 'grand') {
+      const weakCounts = {}
+      rows.forEach(r => { if (!r.correct && r.topic) weakCounts[r.topic] = (weakCounts[r.topic] || 0) + 1 })
+      const weakTopics = Object.entries(weakCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([topic]) => topic)
+      const progressData = { ...(member || {}), attempts: next, flashViewed, resourcesViewed }
+      const overallProgress = Math.round(MODULES.reduce((sum, mod) => sum + moduleProgress(progressData, mod.id), 0) / 8)
+      sendEmailEvent('grand-result', {
+        moduleId: quiz.moduleId,
+        setNo: quiz.setNo || quiz.quizNo || 1,
+        quizNo: quiz.quizNo,
+        score,
+        total: quiz.questions.length,
+        durationSeconds,
+        allowedSeconds,
+        extraSeconds,
+        weakTopics,
+        overallProgress,
+        submittedAt
+      })
+    }
     window.scrollTo(0, 0)
   }
   useEffect(() => { window.scrollTo(0, 0) }, [view])
