@@ -69,9 +69,14 @@ function layout({ eyebrow, title, intro, bodyHtml, ctaText, ctaUrl, footerNote }
   <div style="max-width:640px;margin:0 auto;padding:24px 14px">
     <div style="background:#ffffff;border-radius:24px;overflow:hidden;box-shadow:0 18px 45px rgba(76,29,149,.16)">
       <div style="background:linear-gradient(135deg,#312e81,#7c3aed 55%,#db2777);color:#ffffff;padding:28px 26px">
-        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fde68a">${escapeHtml(eyebrow)}</div>
-        <div style="font-size:30px;line-height:1.2;font-weight:900;margin-top:8px">Pro-NITTT</div>
-        <div style="font-size:14px;font-weight:700;color:#ede9fe;margin-top:4px">For Technical Faculty • 8 Modules</div>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+          <td style="vertical-align:middle;padding-right:14px"><img src="${SITE_URL}/icon-512.png" width="56" height="56" alt="Pro-NITTT" style="display:block;width:56px;height:56px;border-radius:15px;background:#ffffff"></td>
+          <td style="vertical-align:middle">
+            <div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fde68a">${escapeHtml(eyebrow)}</div>
+            <div style="font-size:30px;line-height:1.2;font-weight:900;margin-top:4px">Pro-NITTT</div>
+            <div style="font-size:14px;font-weight:700;color:#ede9fe;margin-top:2px">For Technical Faculty • 8 Modules</div>
+          </td>
+        </tr></table>
       </div>
       <div style="padding:28px 26px">
         <h1 style="font-size:26px;line-height:1.3;color:#312e81;margin:0 0 12px">${escapeHtml(title)}</h1>

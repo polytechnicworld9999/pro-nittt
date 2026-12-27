@@ -112,23 +112,24 @@ function summaryVideoAutoMeta(moduleId) {
 }
 
 const SCHEDULE = [
-  ['Friday', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 1', 'Orientation towards Technical Education & Curriculum Aspects'],
-  ['Friday', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 2', 'Professional Ethics & Sustainability'],
-  ['Saturday', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 3', 'Communication Skills, Modes and Knowledge Dissemination'],
-  ['Saturday', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 4', 'Instructional Planning and Delivery'],
-  ['Next Friday', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 5', 'Technology Enabled Learning and Life-long Self-learning'],
-  ['Next Friday', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 6', 'Student Assessment and Evaluation'],
-  ['Next Saturday', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 7', 'Creative Problem Solving, Innovation and Meaningful Research and Development'],
-  ['Next Saturday', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 8', 'Institutional Management & Administrative Procedures']
+  ['Fri, 5 Feb 2027', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 1', 'Orientation towards Technical Education & Curriculum Aspects'],
+  ['Fri, 5 Feb 2027', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 2', 'Professional Ethics & Sustainability'],
+  ['Sat, 6 Feb 2027', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 3', 'Communication Skills, Modes and Knowledge Dissemination'],
+  ['Sat, 6 Feb 2027', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 4', 'Instructional Planning and Delivery'],
+  ['Fri, 12 Feb 2027', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 5', 'Technology Enabled Learning and Life-long Self-learning'],
+  ['Fri, 12 Feb 2027', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 6', 'Student Assessment and Evaluation'],
+  ['Sat, 13 Feb 2027', 'Shift 1 (10:00 AM - 12:00 NOON)', 'Module 7', 'Creative Problem Solving, Innovation and Meaningful Research and Development'],
+  ['Sat, 13 Feb 2027', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 8', 'Institutional Management & Administrative Procedures']
 ]
 
 const BANNERS = [
   { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
+  { tag: '📚 ORIGINAL SYLLABUS + PYQs', title: 'Material & Tests Prepared from Original NITTT Syllabus + PYQs', color: 'linear-gradient(135deg,#7c2d12,#ea580c 55%,#db2777)', points: ['Every MindMap, FlashCard, CheatSheet, Summary, PPT, Podcast and Comic follows the original AICTE NITTT syllabus, topic by topic.', 'Practice Quizzes and Grand Tests are prepared from the original syllabus and previous year questions (PYQs) pattern.', 'No random material. Study exactly what the exam asks, module by module, and practice like the real exam.'], cta: true },
   { tag: 'AICTE NITTT', title: 'AICTE NITTT Scheme', color: 'linear-gradient(135deg,#312e81,#6d28d9)', points: ['The AICTE has framed a Scheme National Initiative for Technical Teachers Training (NITTT).', 'The objective of the Scheme is to build a better educational ecosystem.', 'It focuses on the capacity building of technical teachers, leading them to important facets of new teaching methodology and innovative means of knowledge transfer.'] },
-  { tag: 'FINAL EXAMS BY NTA', title: 'Modules Final Exams by NTA', color: 'linear-gradient(135deg,#065f46,#059669)', points: ['The Modules Final Exams will be conducted by NTA.', 'Exam Registrations will be done in JAN 2027 on the NITTT portal.', 'Exams and Results will be in Feb 2027.', 'The mode of exam is online proctored.', 'Candidates will be required to appear in the Exam on Laptop / Desktops / PCs only from their Office / Home.', 'They are not required to visit any exam centre for taking the exam.'], link: { href: 'https://nittt.ac.in/', label: 'nittt.ac.in' } },
+  { tag: 'FINAL EXAMS BY NTA', title: 'Modules Final Exams by NTA', color: 'linear-gradient(135deg,#065f46,#059669)', points: ['The Modules Final Exams will be conducted by NTA.', 'Exam Registrations will be done in JAN 2027 on the NITTT portal.', 'Tentative exam dates: 5, 6, 12 & 13 February 2027. Results will be in Feb 2027.', 'The mode of exam is online proctored.', 'Candidates will be required to appear in the Exam on Laptop / Desktops / PCs only from their Office / Home.', 'They are not required to visit any exam centre for taking the exam.'], link: { href: 'https://nittt.ac.in/', label: 'nittt.ac.in' } },
   { tag: 'EXAM FORMAT', title: 'Exam Format of NITTT Exam', color: 'linear-gradient(135deg,#9a3412,#ea580c)', points: ['Duration of the exam is 120 minutes.', 'The paper comprises 100 MCQs. Each question will have 4 options.', 'Candidates will be required to mark any one of the options, which is the most appropriate answer, as their response. Total Marks are 100.', 'The test is delivered in English Only.', 'There is no negative marking.', 'A candidate is required to login at least 30 minutes before his/her exam starts.'] },
   { tag: 'ADMIT CARD', title: 'Admit Card & Secured Exam Browser', color: 'linear-gradient(135deg,#155e75,#0891b2)', points: ['Candidates can download their admit cards from the NTA NITTT site using their Registration Number and Date of Birth.', 'Candidates are required to download the Secured Exam Browser from the same site, which will be made available.'], link: { href: 'https://nittt.nta.ac.in/', label: 'nittt.nta.ac.in' } },
-  { tag: 'EXAM SCHEDULE', title: 'Exam Schedule - Oct-Dec 2026 Semester Candidates', color: 'linear-gradient(135deg,#713f12,#ca8a04)', points: ['Exams will be on Fridays and Saturdays of 2 weeks.'], schedule: true },
+  { tag: 'EXAM SCHEDULE', title: 'Exam Schedule - Oct-Dec 2026 Semester Candidates', color: 'linear-gradient(135deg,#713f12,#ca8a04)', points: ['Tentative Exam Dates: 5, 6, 12 & 13 February 2027 (Fridays & Saturdays).', 'Final dates will be confirmed by NTA / NITTT. Please check the official portal for updates.'], schedule: true },
   { tag: 'PRO-NITTT', title: 'Crack All 8 Modules with Pro-NITTT', color: 'linear-gradient(135deg,#831843,#db2777)', points: ['Best and easy way to crack all 8 modules is by using Pro-NITTT.', 'MindMaps, FlashCards, CheatSheets, Summaries, PPTs, Podcasts and Comic Stories for every module.', '20Qs Practice Quizzes and 100Qs Grand Tests for Technical Teachers.'], cta: true },
   { tag: 'LEADERBOARD', title: '🏆 Top Learners Leaderboard', color: 'linear-gradient(135deg,#713f12,#d97706 55%,#db2777)', points: ['Practice quizzes and Grand Tests to earn leaderboard points.', 'Your best scores count, so every improvement moves you up.', 'See the Top 10 Technical Teachers on the home page.'], cta: true },
   { tag: 'GRAND TEST POWER', title: 'Practice 5+ Grand Tests. Build 100% Pass Confidence!', color: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#f97316)', points: ['Every Grand Test is 100 MCQs like the final exam pattern.', 'Weak topics are identified and shown again until you master them.', 'Practice, review explanations and improve your score step by step.'], cta: true },
@@ -138,7 +139,7 @@ const BANNERS = [
   { tag: 'LEARN ON THE GO', title: 'Learn Quickly and Easily, Freely and On the Go with Pro-NITTT', color: 'linear-gradient(135deg,#14532d,#16a34a)', points: ['Learn anytime, anywhere on your mobile.', 'Quick revision with FlashCards, MindMaps, CheatSheets and Summaries.', 'Practice on the go with 20Qs quizzes.', 'Perfect for busy Technical Teachers.'], cta: true }
 ]
 
-const BANNER_ICONS = ['👑', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
+const BANNER_ICONS = ['👑', '📚', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
 const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Summary Video': '🎬 Summary Video', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
@@ -387,6 +388,7 @@ export default function App() {
   const [contentMeta, setContentMeta] = useState({ questions: {}, resources: {}, podcasts: {}, comics: {} })
   const [view, setView] = useState('home')
   const [bannerIdx, setBannerIdx] = useState(0)
+  const bannerSwipeRef = useRef(null)
   const [authOpen, setAuthOpen] = useState(false)
   const [authEmail, setAuthEmail] = useState('')
   const [error, setError] = useState('')
@@ -534,7 +536,7 @@ export default function App() {
 
   useEffect(() => save('pronittt_questions_v2', bank), [bank])
   useEffect(() => save('pronittt_resources_v2', resourcesData), [resourcesData])
-  useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [bannerIdx])
   useEffect(() => {
     if (isAdminRoute) return
     document.body.classList.add('learner-protected')
@@ -2464,6 +2466,19 @@ export default function App() {
   }
 
   const banner = BANNERS[bannerIdx]
+  function goBanner(dir) { setBannerIdx(i => (i + dir + BANNERS.length) % BANNERS.length) }
+  function bannerSwipeStart(e) {
+    if (e.target.closest('button, a, .table-scroll')) { bannerSwipeRef.current = null; return }
+    const t = e.touches ? e.touches[0] : e
+    bannerSwipeRef.current = { x: t.clientX, y: t.clientY }
+  }
+  function bannerSwipeEnd(e) {
+    const start = bannerSwipeRef.current; bannerSwipeRef.current = null
+    if (!start) return
+    const t = e.changedTouches ? e.changedTouches[0] : e
+    const dx = t.clientX - start.x; const dy = t.clientY - start.y
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) goBanner(dx < 0 ? 1 : -1)
+  }
   const focusModule = MODULES.find(m => m.id === attempts[0]?.moduleId) || MODULES[0]
   const overall = member ? Math.round(MODULES.reduce((s, m) => s + moduleProgress(member, m.id), 0) / 8) : 0
   const weakTopicStats = useMemo(() => {
@@ -3337,17 +3352,18 @@ export default function App() {
       {(view === 'home' || !member) && view !== 'quiz' && (<>
         {launchOfferStrip}
         {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
-        <section className="banner" key={bannerIdx} style={{ background: banner.color }}>
+        <section className="banner" key={bannerIdx} style={{ background: banner.color }} onTouchStart={bannerSwipeStart} onTouchEnd={bannerSwipeEnd} onMouseDown={bannerSwipeStart} onMouseUp={bannerSwipeEnd}>
           <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
           <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
           <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
           {banner.schedule && <div className="table-scroll"><table><thead><tr><th>Day</th><th>Shift</th><th>Module</th><th>Module Name</th></tr></thead><tbody>{SCHEDULE.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>}
           {banner.link && <p><a href={banner.link.href} target="_blank" rel="noreferrer">{banner.link.label}</a></p>}
           {banner.cta && !member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>}
+          <button type="button" className="banner-arrow banner-arrow-left" onClick={() => goBanner(-1)} aria-label="Previous banner">{'<'}</button>
+          <button type="button" className="banner-arrow banner-arrow-right" onClick={() => goBanner(1)} aria-label="Next banner">{'>'}</button>
           <div className="banner-nav">
-            <button onClick={() => setBannerIdx((bannerIdx + BANNERS.length - 1) % BANNERS.length)}>Previous</button>
             {BANNERS.map((_, i) => <button key={i} className={'dot' + (i === bannerIdx ? ' active' : '')} onClick={() => setBannerIdx(i)} aria-label={'Banner ' + (i + 1)} />)}
-            <button onClick={() => setBannerIdx((bannerIdx + 1) % BANNERS.length)}>Next</button><span>{bannerIdx + 1} / {BANNERS.length}</span>
+            <span>{bannerIdx + 1} / {BANNERS.length}</span>
           </div>
         </section>
         {!member && <div className="home-cta-row"><button className="btn primary" style={{ fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>{!appInstalled && <button className="btn install-app-btn" onClick={installApp}>📱 Install App</button>}</div>}

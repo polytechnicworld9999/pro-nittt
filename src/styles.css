@@ -785,3 +785,14 @@ body.comic-expanded-open{ overflow:hidden; }
   .launch-offer-main .row .btn{flex:1}
   .price-card .offer-price s{font-size:20px}
 }
+
+/* V8.9.14 banner transparent arrows + swipe */
+.banner{padding-left:66px;padding-right:66px;touch-action:pan-y;cursor:grab}
+.banner:active{cursor:grabbing}
+.banner-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:6;width:42px;height:68px;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.13);backdrop-filter:blur(5px);color:rgba(255,255,255,.92);font-size:32px;font-weight:300;line-height:1;border-radius:999px;display:grid;place-items:center;padding:0 0 5px;box-shadow:0 8px 22px rgba(0,0,0,.14)}
+.banner-arrow:hover{background:rgba(255,255,255,.3)}
+.banner-arrow:active{transform:translateY(-50%) scale(.94)}
+.banner-arrow-left{left:12px}
+.banner-arrow-right{right:12px}
+.banner-nav{justify-content:center}
+@media(max-width:640px){.banner{padding-left:54px;padding-right:54px}.banner-arrow{width:36px;height:58px;font-size:28px}.banner-arrow-left{left:8px}.banner-arrow-right{right:8px}.banner-icon{right:50px}}
