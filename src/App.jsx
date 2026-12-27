@@ -4,6 +4,13 @@ import { supabase } from './supabaseClient.js'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const UPI_ID = 'pronittt@okicici'
+const CONTACT_EMAIL = 'pro.nittt8@gmail.com'
+const PRICES = {
+  quiz: { mrp: 20, offer: 10 },
+  grand: { mrp: 99, offer: 49 },
+  module: { mrp: 599, offer: 299 },
+  all: { mrp: 3999, offer: 1999 }
+}
 const PHONEPE_TEST_PAYMENT_LINK = 'https://mercury-uat.phonepe.com/transact/uat_v3?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVzT24iOjE3OTgyMjMwNDg0MjksIm1lcmNoYW50SWQiOiJNMjM0RFdZODBNR0NTIiwibWVyY2hhbnRPcmRlcklkIjoiT01QTDI2MTIyNTE3MjQwODQyNzE0MzgzOTYifQ.AYkxQC5QVRXY1hrhdmGEcdd71zpQLT7SZ8NkHhixGjI'
 const PHONEPE_TEST_EXPIRES = '25 Dec 2026, 11:54 PM IST'
 
@@ -123,7 +130,7 @@ const BANNERS = [
   { tag: 'EXAM SCHEDULE', title: 'Exam Schedule - Oct-Dec 2026 Semester Candidates', color: 'linear-gradient(135deg,#713f12,#ca8a04)', points: ['Exams will be on Fridays and Saturdays of 2 weeks.'], schedule: true },
   { tag: 'PRO-NITTT', title: 'Crack All 8 Modules with Pro-NITTT', color: 'linear-gradient(135deg,#831843,#db2777)', points: ['Best and easy way to crack all 8 modules is by using Pro-NITTT.', 'MindMaps, FlashCards, CheatSheets, Summaries, PPTs, Podcasts and Comic Stories for every module.', '20Qs Practice Quizzes and 100Qs Grand Tests for Technical Teachers.'], cta: true },
   { tag: 'LEADERBOARD', title: '🏆 Top Learners Leaderboard', color: 'linear-gradient(135deg,#713f12,#d97706 55%,#db2777)', points: ['Practice quizzes and Grand Tests to earn leaderboard points.', 'Your best scores count, so every improvement moves you up.', 'See the Top 10 Technical Teachers on the home page.'], cta: true },
-  { tag: 'LIFETIME PACKS', title: 'One Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Lifetime validity for the selected module or all 8 modules.', 'Unlimited attempts to Practice Quizzes and Grand Tests.', 'Learn, revise and practice again and again without extra payment.'], cta: true },
+  { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
   { tag: 'GRAND TEST POWER', title: 'Practice 5+ Grand Tests. Build 100% Pass Confidence!', color: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#f97316)', points: ['Every Grand Test is 100 MCQs like the final exam pattern.', 'Weak topics are identified and shown again until you master them.', 'Practice, review explanations and improve your score step by step.'], cta: true },
   { tag: 'PODCAST LEARNING', title: '🎧 Listen to Every Module in 30 Minutes', color: 'linear-gradient(135deg,#0f766e,#0891b2 55%,#7c3aed)', points: ['Important points explained like a friendly teacher.', 'Listen while travelling, walking or doing home work.', 'Resume from where you stopped and control playback speed.'], cta: true },
   { tag: 'NEW - COMIC STORIES', title: '💬 Learn Every Chapter Like a Comic Story!', color: 'linear-gradient(135deg,#7c2d12,#db2777 52%,#7c3aed)', points: ['Full chapter coverage in colourful comic pages.', 'Read Part 1, Part 2 and more, page by page.', 'Part 1 is free in every module. Part 2 onwards opens with the Lifetime Pack.'], cta: true },
@@ -262,6 +269,10 @@ function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN') }
 function formatTime(sec) { const t = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss }
 function quizAllowedSecondsFor(type) { return type === 'grand' ? 100 * 60 : 15 * 60 }
 function quizAllowedLabel(type) { return type === 'grand' ? '100 mins' : '15 mins' }
+function OfferPrice({ item, light = false }) {
+  const price = PRICES[item]
+  return <span className={'offer-price' + (light ? ' light' : '')}><s>{money(price.mrp)}</s><strong>{money(price.offer)}</strong><em>50% OFF</em></span>
+}
 function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB' }
 const RESOURCE_LABELS = { questions: 'Quiz Questions CSV', resources: 'Resources Excel', podcast: '🎧 Podcast Audio', comics: '💬 Comic PDF' }
 function detectFileModule(fileName) {
@@ -284,7 +295,7 @@ function formatDateTime(value) { return value ? new Date(value).toLocaleString('
 function unlockAmount(key) {
   if (key === 'all-modules-pack') return 1999
   if (/^module-\d+-pack$/.test(key || '')) return 299
-  if (/-grand\d*$/.test(key || '')) return 50
+  if (/-grand\d*$/.test(key || '')) return 49
   if (/-quiz\d+$/.test(key || '')) return 10
   return 0
 }
@@ -336,22 +347,23 @@ function LegalPage({ type }) {
   return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
       <h1>{privacy ? 'Privacy Policy' : 'Terms of Service'}</h1>
-      <p className="muted">Pro-NITTT - Last updated: 18 December 2026</p>
+      <p className="muted">Pro-NITTT - Last updated: 27 December 2026</p>
       {privacy ? (<>
         <h3>Information we collect</h3><p>When you sign in with Google, we receive your name and email address. You may optionally add your mobile or WhatsApp number, department, college, city, state and teaching experience. We also save your learning progress, quiz attempts and unlocked tests.</p>
         <h3>How we use information</h3><p>We use this information to provide your Pro-NITTT account, save your progress across devices, unlock purchased quizzes and tests, improve learning content and contact you about the service.</p>
         <h3>Payments</h3><p>Payments are made through UPI apps. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
         <h3>Leaderboard</h3><p>To motivate learners, the public leaderboard may show your display name in short form, department, leaderboard points, attempts and best Grand Test score. Your email, mobile number and college are not shown on the leaderboard.</p>
-        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel.</p>
+        <h3>Emails</h3><p>We may send account emails such as a welcome message, Grand Test result, pack activation confirmation and progress reminders to your registered email address. Progress reminder emails include an unsubscribe link. You can also contact us to stop reminder emails.</p>
+        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel. Transactional emails are delivered through our email service provider.</p>
         <h3>Your choices</h3><p>You can update your profile in the app. For account or data deletion requests, contact us by email.</p>
       </>) : (<>
         <h3>Service</h3><p>Pro-NITTT provides learning resources, practice quizzes and grand tests to help Technical Teachers prepare for the 8 AICTE NITTT modules.</p>
         <h3>Statutory Disclaimer</h3><p>Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, NTA, or the Ministry of Education. Always confirm official notifications, dates and rules on the official websites.</p>
         <h3>Account</h3><p>You are responsible for keeping your Google account secure and for activity under your Pro-NITTT account.</p>
-        <h3>Paid tests and lifetime packs</h3><p>Some practice quizzes and grand tests are unlocked after payment. A single-module pack is ₹299 and the all-8-modules pack is ₹1,999, each with lifetime validity for the purchased Pro-NITTT content and unlimited quiz attempts. If a paid test does not unlock, contact us with your registered email and payment details.</p>
+        <h3>Paid tests and lifetime packs</h3><p>Some practice quizzes and grand tests are unlocked after payment. Launch offer prices are Practice Quiz ₹10 (regular ₹20), Grand Test ₹49 (regular ₹99), single-module pack ₹299 (regular ₹599) and all-8-modules pack ₹1,999 (regular ₹3,999). Packs have lifetime validity for the purchased Pro-NITTT content and unlimited quiz attempts. Offer prices may change in future. If a paid test does not unlock, contact us with your registered email and payment details.</p>
         <h3>Content use</h3><p>Learning content is for viewing and listening inside Pro-NITTT for your personal exam preparation only. Downloading, copying, printing, recording, reselling or publicly redistributing Pro-NITTT content is not permitted.</p>
       </>)}
-      <h3>Contact</h3><p>polytechnicworld99@gmail.com</p>
+      <h3>Contact</h3><p>Email: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p>
       <p><strong>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</strong></p>
       <p><a href="/">Back to Pro-NITTT Home</a></p>
     </div></main></div>)
@@ -506,10 +518,11 @@ export default function App() {
   } : null, [user, profile, attempts, unlocks, flashViewed, resourcesViewed])
 
   const quizAllowedSeconds = quiz ? (quiz.allowedSeconds || quizAllowedSecondsFor(quiz.type)) : 0
-  const quizElapsedSeconds = quiz ? (quiz.submitted ? Number(quiz.durationSeconds || 0) : Math.max(0, Math.floor((quizNow - (quiz.startedAt || quizNow)) / 1000))) : 0
+  const quizPhase = quiz ? (quiz.submitted ? 'submitted' : (quiz.phase || 'ready')) : 'ready'
+  const quizElapsedSeconds = quiz ? (quiz.submitted ? Number(quiz.durationSeconds || 0) : Math.max(0, Number(quiz.elapsedBaseSeconds || 0) + (quizPhase === 'running' && quiz.segmentStartedAt ? Math.floor((quizNow - quiz.segmentStartedAt) / 1000) : 0))) : 0
   const quizRemainingSeconds = Math.max(0, quizAllowedSeconds - quizElapsedSeconds)
   const quizExtraSeconds = quiz ? (quiz.submitted ? Number(quiz.extraSeconds ?? Math.max(0, quizElapsedSeconds - quizAllowedSeconds)) : Math.max(0, quizElapsedSeconds - quizAllowedSeconds)) : 0
-  const quizOvertime = Boolean(quiz && (quizExtraSeconds > 0 || (!quiz.submitted && quizElapsedSeconds >= quizAllowedSeconds)))
+  const quizOvertime = Boolean(quiz && quizPhase !== 'ready' && (quizExtraSeconds > 0 || (!quiz.submitted && quizElapsedSeconds >= quizAllowedSeconds)))
   const quizAnsweredCount = quiz ? Object.keys(quiz.answers || {}).length : 0
   const quizInstantReview = Boolean(quiz?.instantReview && quiz?.type !== 'grand')
   const quizLiveCorrect = quiz ? quiz.questions.reduce((sum, q, i) => sum + ((quiz.submitted || quiz.revealed?.[i]) && quiz.answers[i] === q.answer ? 1 : 0), 0) : 0
@@ -571,11 +584,11 @@ export default function App() {
     return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt); window.removeEventListener('appinstalled', onAppInstalled) }
   }, [])
   useEffect(() => {
-    if (view !== 'quiz' || !quiz?.startedAt || quiz.submitted) return
+    if (view !== 'quiz' || !quiz || quiz.submitted || quiz.phase !== 'running') return
     setQuizNow(Date.now())
     const t = setInterval(() => setQuizNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [view, quiz?.startedAt, quiz?.submitted])
+  }, [view, quiz?.phase, quiz?.segmentStartedAt, quiz?.submitted])
   async function installApp() {
     if (appInstalled) return
     if (!installPrompt) { setInstallHelpOpen(true); return }
@@ -651,10 +664,13 @@ export default function App() {
     if (!supabase) return
     try {
       let p = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle()
+      let isNewProfile = false
       if (!p.data && !p.error) {
         const inserted = await supabase.from('profiles').upsert({ id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '' }).select().maybeSingle()
         p = inserted
+        isNewProfile = Boolean(inserted.data)
       }
+      if (isNewProfile) sendEmailEvent('welcome', { name: u.user_metadata?.full_name || u.user_metadata?.name || '' })
       if (p.data) setProfile(p.data)
       const a = await supabase.from('attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false })
       if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at, durationSeconds: x.duration_seconds, allowedSeconds: x.allowed_seconds, extraSeconds: x.extra_seconds })))
@@ -1299,6 +1315,19 @@ export default function App() {
   function logActivity(action, details) {
     try { if (supabase && user) supabase.from('activities').insert({ user_id: user.id, email: user.email, action, details }).then(() => {}, () => {}) } catch {}
   }
+  async function sendEmailEvent(type, payload = {}) {
+    try {
+      if (!supabase) return
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      await fetch('/api/email-event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ type, ...payload })
+      })
+    } catch {}
+  }
   function saveProgress(nextFlash, nextResources) {
     cacheUser({ flashViewed: nextFlash, resourcesViewed: nextResources })
     try { if (supabase && user) supabase.from('user_progress').upsert({ user_id: user.id, flash_viewed: nextFlash, resources_viewed: nextResources, updated_at: new Date().toISOString() }).then(() => {}, () => {}) } catch {}
@@ -1330,7 +1359,7 @@ export default function App() {
     const questions = type === 'grand' ? all.slice(0, 100) : all.slice((partNo - 1) * 20, partNo * 20)
     if (brokenQuestionCount(questions)) { setError('This test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     const storedQuizNo = type === 'grand' ? resolvedSetNo : quizNo
-    const startedAt = Date.now(); setQuizNow(startedAt); setReviewFilter('all'); setQuiz({ moduleId, type, quizNo: storedQuizNo, setNo: resolvedSetNo, partNo, questions, answers: {}, revealed: {}, instantReview: type !== 'grand', submitted: false, score: 0, startedAt, allowedSeconds: quizAllowedSecondsFor(type) }); setView('quiz'); window.scrollTo(0, 0)
+    setQuizNow(Date.now()); setReviewFilter('all'); setQuiz({ moduleId, type, quizNo: storedQuizNo, setNo: resolvedSetNo, partNo, questions, answers: {}, revealed: {}, instantReview: type !== 'grand', submitted: false, score: 0, phase: 'ready', startedAt: null, segmentStartedAt: null, elapsedBaseSeconds: 0, allowedSeconds: quizAllowedSecondsFor(type) }); setView('quiz'); window.scrollTo(0, 0)
   }
   function hasPack(moduleId) { return Boolean(unlocks['all-modules-pack'] || unlocks['module-' + moduleId + '-pack']) }
   function requestQuiz(mod, quizNo, setNo) {
@@ -1338,22 +1367,22 @@ export default function App() {
     const key = mod.id + '-quiz' + quizNo
     if (brokenQuestionCount(questionSetFor(mod.id, resolvedSetNo)?.questions)) { setError('This test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo, resolvedSetNo)
-    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: 10, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
+    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: PRICES.quiz.offer, mrp: PRICES.quiz.mrp, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
   }
   function requestGrand(mod, setNo = 1) {
     const key = grandUnlockKey(mod.id, setNo)
     if (brokenQuestionCount(questionSetFor(mod.id, setNo)?.questions)) { setError('This Grand Test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', setNo, setNo)
-    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: 50, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
+    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: PRICES.grand.offer, mrp: PRICES.grand.mrp, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
   }
   function requestPack(moduleId) {
     if (!member) { setAuthOpen(true); return }
     if (moduleId) {
       if (hasPack(moduleId)) { setMessage('Module ' + moduleId + ' lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: 299, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - All Grand Tests, Unlimited Attempts' })
+      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: PRICES.module.offer, mrp: PRICES.module.mrp, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     } else {
       if (unlocks['all-modules-pack']) { setMessage('All 8 Modules lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: 1999, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - All Grand Tests, Unlimited Attempts' })
+      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: PRICES.all.offer, mrp: PRICES.all.mrp, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     }
   }
   function startWeakPractice(moduleId, topic) {
@@ -1367,7 +1396,7 @@ export default function App() {
     pool.sort((a, b) => (wrongKeys.has(b.questionKey) ? 1 : 0) - (wrongKeys.has(a.questionKey) ? 1 : 0) || Math.random() - 0.5)
     const questions = pool.slice(0, 20)
     if (!questions.length) { setMessage('No weak questions are pending. Excellent mastery!'); return }
-    const startedAt = Date.now(); setQuizNow(startedAt); setReviewFilter('all'); setQuiz({ moduleId: moduleId || 0, type: 'weak', quizNo: 0, topic: topic || '', questions, answers: {}, revealed: {}, instantReview: true, submitted: false, score: 0, startedAt, allowedSeconds: quizAllowedSecondsFor('weak') }); setView('quiz'); window.scrollTo(0, 0)
+    setQuizNow(Date.now()); setReviewFilter('all'); setQuiz({ moduleId: moduleId || 0, type: 'weak', quizNo: 0, topic: topic || '', questions, answers: {}, revealed: {}, instantReview: true, submitted: false, score: 0, phase: 'ready', startedAt: null, segmentStartedAt: null, elapsedBaseSeconds: 0, allowedSeconds: quizAllowedSecondsFor('weak') }); setView('quiz'); window.scrollTo(0, 0)
   }
   function unlockPayment() {
     if (!payment || !user) return
@@ -1375,32 +1404,53 @@ export default function App() {
     try { supabase.from('unlocks').upsert({ user_id: user.id, unlock_key: payment.key }).then(() => {}, () => {}) } catch {}
     try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
     logActivity('Unlocked', payment.title)
+    if (payment.type === 'module-pack' || payment.type === 'all-pack') {
+      sendEmailEvent('pack-activated', { key: payment.key, title: payment.title, amount: payment.amount, mrp: payment.mrp })
+    }
     const p = payment; setPayment(null)
     if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo, p.setNo)
     else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
   }
+  function beginQuiz() {
+    if (!quiz || quiz.submitted || quiz.phase === 'running') return
+    const now = Date.now(); setQuizNow(now)
+    setQuiz({ ...quiz, phase: 'running', startedAt: quiz.startedAt || now, segmentStartedAt: now })
+  }
+  function pauseQuiz() {
+    if (!quiz || quiz.submitted || quiz.phase !== 'running') return
+    const now = Date.now()
+    const elapsed = Math.max(0, Number(quiz.elapsedBaseSeconds || 0) + (quiz.segmentStartedAt ? Math.floor((now - quiz.segmentStartedAt) / 1000) : 0))
+    setQuizNow(now)
+    setQuiz({ ...quiz, phase: 'paused', elapsedBaseSeconds: elapsed, segmentStartedAt: null, pausedAt: now })
+  }
+  function leaveQuiz() {
+    if (quiz && !quiz.submitted && (quiz.phase === 'running' || quiz.phase === 'paused') && (quizAnsweredCount > 0 || quizElapsedSeconds > 0)) {
+      if (!window.confirm('Leave this test? Your current answers and timer progress will be lost.')) return
+    }
+    setView(quiz?.type === 'weak' ? 'dashboard' : 'module')
+  }
   function answerQuizQuestion(i, oi) {
-    if (!quiz || quiz.submitted || quiz.revealed?.[i]) return
+    if (!quiz || quiz.submitted || quiz.phase !== 'running' || quiz.revealed?.[i]) return
     const instant = Boolean(quiz.instantReview && quiz.type !== 'grand')
     setQuiz({ ...quiz, answers: { ...quiz.answers, [i]: oi }, revealed: instant ? { ...(quiz.revealed || {}), [i]: true } : (quiz.revealed || {}) })
   }
   function toggleInstantReview() {
-    if (!quiz || quiz.submitted || quiz.type === 'grand') return
+    if (!quiz || quiz.submitted || quiz.phase !== 'running' || quiz.type === 'grand') return
     const nextOn = !quiz.instantReview
     const revealed = { ...(quiz.revealed || {}) }
     if (nextOn) Object.keys(quiz.answers || {}).forEach(k => { revealed[k] = true })
     setQuiz({ ...quiz, instantReview: nextOn, revealed })
   }
   function submitQuiz() {
-    if (!quiz || !user || quiz.submitted) return
+    if (!quiz || !user || quiz.submitted || quiz.phase === 'ready') return
     const score = quiz.questions.reduce((s, q, i) => s + (quiz.answers[i] === q.answer ? 1 : 0), 0)
     const submittedAt = Date.now()
     const allowedSeconds = quiz.allowedSeconds || quizAllowedSecondsFor(quiz.type)
-    const durationSeconds = Math.max(0, Math.round((submittedAt - (quiz.startedAt || submittedAt)) / 1000))
+    const durationSeconds = Math.max(0, Number(quiz.elapsedBaseSeconds || 0) + (quiz.phase === 'running' && quiz.segmentStartedAt ? Math.floor((submittedAt - quiz.segmentStartedAt) / 1000) : 0))
     const extraSeconds = Math.max(0, durationSeconds - allowedSeconds)
     setQuizNow(submittedAt)
     setReviewFilter('all')
-    setQuiz({ ...quiz, submitted: true, score, submittedAt, allowedSeconds, durationSeconds, extraSeconds })
+    setQuiz({ ...quiz, submitted: true, phase: 'submitted', segmentStartedAt: null, elapsedBaseSeconds: durationSeconds, score, submittedAt, allowedSeconds, durationSeconds, extraSeconds })
     const attempt = { moduleId: quiz.moduleId, type: quiz.type, quizNo: quiz.quizNo, setNo: quiz.setNo || (quiz.type === 'grand' ? quiz.quizNo || 1 : Math.ceil((quiz.quizNo || 1) / 5)), score, total: quiz.questions.length, date: new Date(submittedAt).toISOString(), durationSeconds, allowedSeconds, extraSeconds }
     const next = [attempt, ...attempts]; setAttempts(next)
     const rows = quiz.questions.map((q, i) => {
@@ -1416,6 +1466,26 @@ export default function App() {
     } catch {}
     try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
     logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length + ' time ' + formatTime(durationSeconds) + (extraSeconds ? ' extra +' + formatTime(extraSeconds) : ''))
+    if (quiz.type === 'grand') {
+      const weakCounts = {}
+      rows.forEach(r => { if (!r.correct && r.topic) weakCounts[r.topic] = (weakCounts[r.topic] || 0) + 1 })
+      const weakTopics = Object.entries(weakCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([topic]) => topic)
+      const progressData = { ...(member || {}), attempts: next, flashViewed, resourcesViewed }
+      const overallProgress = Math.round(MODULES.reduce((sum, mod) => sum + moduleProgress(progressData, mod.id), 0) / 8)
+      sendEmailEvent('grand-result', {
+        moduleId: quiz.moduleId,
+        setNo: quiz.setNo || quiz.quizNo || 1,
+        quizNo: quiz.quizNo,
+        score,
+        total: quiz.questions.length,
+        durationSeconds,
+        allowedSeconds,
+        extraSeconds,
+        weakTopics,
+        overallProgress,
+        submittedAt
+      })
+    }
     window.scrollTo(0, 0)
   }
   useEffect(() => { window.scrollTo(0, 0) }, [view])
