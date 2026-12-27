@@ -123,6 +123,7 @@ const SCHEDULE = [
 ]
 
 const BANNERS = [
+  { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
   { tag: 'AICTE NITTT', title: 'AICTE NITTT Scheme', color: 'linear-gradient(135deg,#312e81,#6d28d9)', points: ['The AICTE has framed a Scheme National Initiative for Technical Teachers Training (NITTT).', 'The objective of the Scheme is to build a better educational ecosystem.', 'It focuses on the capacity building of technical teachers, leading them to important facets of new teaching methodology and innovative means of knowledge transfer.'] },
   { tag: 'FINAL EXAMS BY NTA', title: 'Modules Final Exams by NTA', color: 'linear-gradient(135deg,#065f46,#059669)', points: ['The Modules Final Exams will be conducted by NTA.', 'Exam Registrations will be done in JAN 2027 on the NITTT portal.', 'Exams and Results will be in Feb 2027.', 'The mode of exam is online proctored.', 'Candidates will be required to appear in the Exam on Laptop / Desktops / PCs only from their Office / Home.', 'They are not required to visit any exam centre for taking the exam.'], link: { href: 'https://nittt.ac.in/', label: 'nittt.ac.in' } },
   { tag: 'EXAM FORMAT', title: 'Exam Format of NITTT Exam', color: 'linear-gradient(135deg,#9a3412,#ea580c)', points: ['Duration of the exam is 120 minutes.', 'The paper comprises 100 MCQs. Each question will have 4 options.', 'Candidates will be required to mark any one of the options, which is the most appropriate answer, as their response. Total Marks are 100.', 'The test is delivered in English Only.', 'There is no negative marking.', 'A candidate is required to login at least 30 minutes before his/her exam starts.'] },
@@ -130,7 +131,6 @@ const BANNERS = [
   { tag: 'EXAM SCHEDULE', title: 'Exam Schedule - Oct-Dec 2026 Semester Candidates', color: 'linear-gradient(135deg,#713f12,#ca8a04)', points: ['Exams will be on Fridays and Saturdays of 2 weeks.'], schedule: true },
   { tag: 'PRO-NITTT', title: 'Crack All 8 Modules with Pro-NITTT', color: 'linear-gradient(135deg,#831843,#db2777)', points: ['Best and easy way to crack all 8 modules is by using Pro-NITTT.', 'MindMaps, FlashCards, CheatSheets, Summaries, PPTs, Podcasts and Comic Stories for every module.', '20Qs Practice Quizzes and 100Qs Grand Tests for Technical Teachers.'], cta: true },
   { tag: 'LEADERBOARD', title: '🏆 Top Learners Leaderboard', color: 'linear-gradient(135deg,#713f12,#d97706 55%,#db2777)', points: ['Practice quizzes and Grand Tests to earn leaderboard points.', 'Your best scores count, so every improvement moves you up.', 'See the Top 10 Technical Teachers on the home page.'], cta: true },
-  { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
   { tag: 'GRAND TEST POWER', title: 'Practice 5+ Grand Tests. Build 100% Pass Confidence!', color: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#f97316)', points: ['Every Grand Test is 100 MCQs like the final exam pattern.', 'Weak topics are identified and shown again until you master them.', 'Practice, review explanations and improve your score step by step.'], cta: true },
   { tag: 'PODCAST LEARNING', title: '🎧 Listen to Every Module in 30 Minutes', color: 'linear-gradient(135deg,#0f766e,#0891b2 55%,#7c3aed)', points: ['Important points explained like a friendly teacher.', 'Listen while travelling, walking or doing home work.', 'Resume from where you stopped and control playback speed.'], cta: true },
   { tag: 'NEW - COMIC STORIES', title: '💬 Learn Every Chapter Like a Comic Story!', color: 'linear-gradient(135deg,#7c2d12,#db2777 52%,#7c3aed)', points: ['Full chapter coverage in colourful comic pages.', 'Read Part 1, Part 2 and more, page by page.', 'Part 1 is free in every module. Part 2 onwards opens with the Lifetime Pack.'], cta: true },
@@ -138,7 +138,7 @@ const BANNERS = [
   { tag: 'LEARN ON THE GO', title: 'Learn Quickly and Easily, Freely and On the Go with Pro-NITTT', color: 'linear-gradient(135deg,#14532d,#16a34a)', points: ['Learn anytime, anywhere on your mobile.', 'Quick revision with FlashCards, MindMaps, CheatSheets and Summaries.', 'Practice on the go with 20Qs quizzes.', 'Perfect for busy Technical Teachers.'], cta: true }
 ]
 
-const BANNER_ICONS = ['🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '👑', '🔥', '🎧', '💬', '⚡', '📱']
+const BANNER_ICONS = ['👑', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
 const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Summary Video': '🎬 Summary Video', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
@@ -347,14 +347,13 @@ function LegalPage({ type }) {
   return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
       <h1>{privacy ? 'Privacy Policy' : 'Terms of Service'}</h1>
-      <p className="muted">Pro-NITTT - Last updated: 27 December 2026</p>
+      <p className="muted">Pro-NITTT - Last updated: 18 December 2026</p>
       {privacy ? (<>
         <h3>Information we collect</h3><p>When you sign in with Google, we receive your name and email address. You may optionally add your mobile or WhatsApp number, department, college, city, state and teaching experience. We also save your learning progress, quiz attempts and unlocked tests.</p>
         <h3>How we use information</h3><p>We use this information to provide your Pro-NITTT account, save your progress across devices, unlock purchased quizzes and tests, improve learning content and contact you about the service.</p>
         <h3>Payments</h3><p>Payments are made through UPI apps. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
         <h3>Leaderboard</h3><p>To motivate learners, the public leaderboard may show your display name in short form, department, leaderboard points, attempts and best Grand Test score. Your email, mobile number and college are not shown on the leaderboard.</p>
-        <h3>Emails</h3><p>We may send account emails such as a welcome message, Grand Test result, pack activation confirmation and progress reminders to your registered email address. Progress reminder emails include an unsubscribe link. You can also contact us to stop reminder emails.</p>
-        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel. Transactional emails are delivered through our email service provider.</p>
+        <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel.</p>
         <h3>Your choices</h3><p>You can update your profile in the app. For account or data deletion requests, contact us by email.</p>
       </>) : (<>
         <h3>Service</h3><p>Pro-NITTT provides learning resources, practice quizzes and grand tests to help Technical Teachers prepare for the 8 AICTE NITTT modules.</p>
@@ -664,13 +663,10 @@ export default function App() {
     if (!supabase) return
     try {
       let p = await supabase.from('profiles').select('*').eq('id', u.id).maybeSingle()
-      let isNewProfile = false
       if (!p.data && !p.error) {
         const inserted = await supabase.from('profiles').upsert({ id: u.id, email: u.email, name: u.user_metadata?.full_name || u.user_metadata?.name || '' }).select().maybeSingle()
         p = inserted
-        isNewProfile = Boolean(inserted.data)
       }
-      if (isNewProfile) sendEmailEvent('welcome', { name: u.user_metadata?.full_name || u.user_metadata?.name || '' })
       if (p.data) setProfile(p.data)
       const a = await supabase.from('attempts').select('*').eq('user_id', u.id).order('created_at', { ascending: false })
       if (a.data) setAttempts(a.data.map(x => ({ moduleId: x.module_id, type: x.type, quizNo: x.quiz_no, score: x.score, total: x.total, date: x.created_at, durationSeconds: x.duration_seconds, allowedSeconds: x.allowed_seconds, extraSeconds: x.extra_seconds })))
@@ -1315,19 +1311,6 @@ export default function App() {
   function logActivity(action, details) {
     try { if (supabase && user) supabase.from('activities').insert({ user_id: user.id, email: user.email, action, details }).then(() => {}, () => {}) } catch {}
   }
-  async function sendEmailEvent(type, payload = {}) {
-    try {
-      if (!supabase) return
-      const { data } = await supabase.auth.getSession()
-      const token = data.session?.access_token
-      if (!token) return
-      await fetch('/api/email-event', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ type, ...payload })
-      })
-    } catch {}
-  }
   function saveProgress(nextFlash, nextResources) {
     cacheUser({ flashViewed: nextFlash, resourcesViewed: nextResources })
     try { if (supabase && user) supabase.from('user_progress').upsert({ user_id: user.id, flash_viewed: nextFlash, resources_viewed: nextResources, updated_at: new Date().toISOString() }).then(() => {}, () => {}) } catch {}
@@ -1404,9 +1387,6 @@ export default function App() {
     try { supabase.from('unlocks').upsert({ user_id: user.id, unlock_key: payment.key }).then(() => {}, () => {}) } catch {}
     try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
     logActivity('Unlocked', payment.title)
-    if (payment.type === 'module-pack' || payment.type === 'all-pack') {
-      sendEmailEvent('pack-activated', { key: payment.key, title: payment.title, amount: payment.amount, mrp: payment.mrp })
-    }
     const p = payment; setPayment(null)
     if (p.type === 'quiz' || p.type === 'grand') startQuiz(p.moduleId, p.type, p.quizNo, p.setNo)
     else { setMessage(p.title + ' activated successfully. Lifetime validity and unlimited attempts are now open!'); setView(p.moduleId ? 'module' : 'dashboard'); if (p.moduleId) setSelectedModule(MODULES.find(m => m.id === p.moduleId)) }
@@ -1466,26 +1446,6 @@ export default function App() {
     } catch {}
     try { supabase.from('question_attempts').insert(rows.map(r => ({ user_id: user.id, module_id: r.moduleId, topic: r.topic, question_key: r.questionKey, question: r.question, correct: r.correct }))).then(() => {}, () => {}) } catch {}
     logActivity('Quiz submitted', 'Module ' + quiz.moduleId + ' ' + (quiz.type === 'grand' ? 'Grand Test ' + (quiz.setNo || quiz.quizNo || 1) : quiz.type + ' ' + quiz.quizNo) + ' score ' + score + '/' + quiz.questions.length + ' time ' + formatTime(durationSeconds) + (extraSeconds ? ' extra +' + formatTime(extraSeconds) : ''))
-    if (quiz.type === 'grand') {
-      const weakCounts = {}
-      rows.forEach(r => { if (!r.correct && r.topic) weakCounts[r.topic] = (weakCounts[r.topic] || 0) + 1 })
-      const weakTopics = Object.entries(weakCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([topic]) => topic)
-      const progressData = { ...(member || {}), attempts: next, flashViewed, resourcesViewed }
-      const overallProgress = Math.round(MODULES.reduce((sum, mod) => sum + moduleProgress(progressData, mod.id), 0) / 8)
-      sendEmailEvent('grand-result', {
-        moduleId: quiz.moduleId,
-        setNo: quiz.setNo || quiz.quizNo || 1,
-        quizNo: quiz.quizNo,
-        score,
-        total: quiz.questions.length,
-        durationSeconds,
-        allowedSeconds,
-        extraSeconds,
-        weakTopics,
-        overallProgress,
-        submittedAt
-      })
-    }
     window.scrollTo(0, 0)
   }
   useEffect(() => { window.scrollTo(0, 0) }, [view])
@@ -2657,14 +2617,33 @@ export default function App() {
       </>) : <div className="leader-empty"><span>🌟</span><div><strong>Leaderboard is warming up!</strong><p>Start the free quiz, practice a Grand Test and become the first Top Learner.</p></div>{!member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Start Free</button>}</div>}
     </section>
   )
+  const launchOfferStrip = (!member || !unlocks['all-modules-pack']) && (
+    <section className="pack-offer launch-offer-main">
+      <div>
+        <strong>🔥 50% LAUNCH OFFER • Hurry Up!</strong>
+        <span>One Module <s>₹599</s> <b>₹299</b> • All 8 Modules <s>₹3,999</s> <b>₹1,999</b> • Save up to ₹2,000</span>
+        <span>Lifetime validity • Unlimited attempts • All current + future Grand Tests</span>
+      </div>
+      <div className="row">
+        <button className="btn primary" onClick={() => member ? requestPack(focusModule.id) : setAuthOpen(true)}>Module Pack ₹299</button>
+        <button className="btn indigo" onClick={() => member ? requestPack(0) : setAuthOpen(true)}>All 8 Modules ₹1,999</button>
+      </div>
+    </section>
+  )
   const pricingSection = (
     <section className="pricing-section">
-      <h2 className="section-title">Lifetime Subscription Offers</h2>
-      <p className="muted">One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
+      <h2 className="section-title">🔥 50% Launch Offer • Lifetime Subscription</h2>
+      <p className="muted">Hurry Up! One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
+      <div className="offer-strip">
+        <div><span>📝 Practice Quiz</span><OfferPrice item="quiz" /><small>You save ₹10</small></div>
+        <div><span>🏆 Grand Test</span><OfferPrice item="grand" /><small>You save ₹50</small></div>
+        <div><span>⭐ Module Pack</span><OfferPrice item="module" /><small>You save ₹300</small></div>
+        <div><span>👑 All 8 Modules</span><OfferPrice item="all" /><small>You save ₹2,000</small></div>
+      </div>
       <div className="pricing-grid">
         <div className="price-card color-2"><span>🌱 FREE START</span><h3>₹0</h3><ul><li>Practice Quiz 1 free in every module</li><li>MindMaps, FlashCards and CheatSheets</li><li>Summaries and PPT slideshows</li><li>Weak-topic identification</li><li>Podcast free preview</li><li>Comic Part 1 free in every module</li><li>Instant Review with explanations in Practice Quizzes</li></ul><button className="btn indigo" onClick={() => member ? setView('dashboard') : setAuthOpen(true)}>{member ? 'Continue Learning' : 'Start Free with Google'}</button></div>
-        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK</span><h3>₹299/-</h3><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>All Comic Parts in the module</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
-        <div className="price-card best color-7"><span>👑 BEST VALUE</span><h3>₹1,999/-</h3><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
+        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK • 50% OFF</span><h3><OfferPrice item="module" /></h3><p className="save-line">🔥 Launch Offer: You save ₹300</p><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>All Comic Parts in the module</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
+        <div className="price-card best color-7"><span>👑 BEST VALUE • 50% OFF</span><h3><OfferPrice item="all" /></h3><p className="save-line">🔥 Launch Offer: You save ₹2,000</p><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
       </div>
     </section>
   )
@@ -2710,7 +2689,11 @@ export default function App() {
       <button className="close" onClick={() => setPayment(null)}>x</button>
       <h2>{payment.type.includes('pack') ? '👑 Lifetime Pack' : 'Unlock ' + (payment.type === 'grand' ? 'Grand Test ' + (payment.setNo || payment.quizNo || 1) : 'Practice Quiz ' + payment.quizNo)}</h2>
       <p className="muted">{payment.title}</p>
-      <p style={{ fontSize: 34, fontWeight: 900, margin: '14px 0' }}>Rs.{payment.amount}/-</p>
+      <div className="payment-offer">
+        <span>🔥 50% LAUNCH OFFER</span>
+        <div><s>Rs.{Number(payment.mrp || payment.amount).toLocaleString('en-IN')}/-</s><strong>Rs.{Number(payment.amount).toLocaleString('en-IN')}/-</strong></div>
+        <small>You save Rs.{Math.max(0, Number(payment.mrp || payment.amount) - Number(payment.amount)).toLocaleString('en-IN')}/-</small>
+      </div>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
       {payment.type.includes('pack') && <div className="phonepe-test-box">
         <strong>🧪 PhonePe Business Test Payment</strong>
@@ -3310,7 +3293,8 @@ export default function App() {
       {error && view !== 'home' && view !== 'profile' && !isAdminRoute && <div className="error" style={{ marginBottom: 16 }}>{error}</div>}
 
       {(view === 'home' || !member) && view !== 'quiz' && (<>
-        {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 👑 All 8 Modules Lifetime Pack ₹1,999/- &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
+        {launchOfferStrip}
+        {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
         <section className="banner" key={bannerIdx} style={{ background: banner.color }}>
           <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
           <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
@@ -3363,6 +3347,7 @@ export default function App() {
       {member && view === 'dashboard' && (<>
         <section className="dashboard-hero"><div><span className="banner-tag">MY LEARNING JOURNEY</span><h1>Welcome{member.name ? ', ' + member.name : ''}! 👋</h1><p>{member.email} - Keep learning, keep shining!</p></div><div className="hero-badge">{overall}%<span>Overall</span></div></section>
         <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Start with Module {focusModule.id} 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Comics')}>💬 Comics</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
+        {launchOfferStrip}
         {weakTopicsSection}
         {(!member.dept || !member.college) && <div className="card" style={{ marginBottom: 16 }}><h3>Complete your profile</h3><p className="muted">Add your department, college and mobile number (optional).</p><button className="btn indigo" onClick={() => setView('profile')}>Complete Profile</button></div>}
         <div className="grid">
@@ -3383,7 +3368,7 @@ export default function App() {
         <button className="btn" onClick={() => setView('dashboard')}>← Back to Dashboard</button>
         <section className={'module-hero color-' + selectedModule.id}><div className="module-hero-icon">{MODULE_ICONS[selectedModule.id - 1]}</div><div><span className="banner-tag">MODULE {selectedModule.id}</span><h1>{selectedModule.name}</h1><div className="progress light"><div style={{ width: moduleProgress(member, selectedModule.id) + '%' }} /></div><p>{moduleProgress(member, selectedModule.id)}% completed - You are doing great!</p></div></section>
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All Comic Parts + all current/future Grand Tests • Unlimited attempts</div>
-          : <div className="pack-offer"><div><strong>👑 Unlock full Module {selectedModule.id} for ₹299/-</strong><span>Lifetime validity • All Comic Parts + Practice Quizzes + all current/future Grand Tests • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
+          : <div className="pack-offer launch-offer-main"><div><strong>🔥 50% Launch Offer: Unlock full Module {selectedModule.id} <s>₹599</s> ₹299/-</strong><span>Save ₹300 • All 8 Modules <s>₹3,999</s> ₹1,999, save ₹2,000 • Lifetime validity • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Summary Video', 'Comics', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
@@ -3482,7 +3467,7 @@ export default function App() {
               <div className="progress"><div style={{ width: (podcastPreviewLimit ? Math.min(100, podcastPos / podcastPreviewLimit * 100) : 0) + '%' }} /></div>
               <p className="muted">{formatTime(podcastPos)} / {formatTime(podcastPreviewLimit)}{canFullPodcast ? '' : ' free preview'}</p>
               <div className="row podcast-speeds"><strong>Speed:</strong>{[0.75, 1, 1.25, 1.5, 2].map(rate => <button key={rate} className={'btn speed-btn' + (podcastRate === rate ? ' primary' : '')} onClick={() => changePodcastRate(rate)}>{rate}x</button>)}<button className="btn" onClick={restartPodcast}>↻ Restart</button></div>
-              {!canFullPodcast && <div className="pack-offer" style={{ marginBottom: 0 }}><div><strong>👑 Listen to the full podcast</strong><span>Module Pack ₹299 or All 8 Modules ₹1,999, lifetime validity</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules</button></div></div>}
+              {!canFullPodcast && <div className="pack-offer" style={{ marginBottom: 0 }}><div><strong>👑 Listen to the full podcast</strong><span>🔥 50% Launch Offer: Module Pack <s>₹599</s> ₹299 or All 8 Modules <s>₹3,999</s> ₹1,999, lifetime validity</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules</button></div></div>}
             </div>
           </section> : <div className="card mastery-card"><span>🎙️</span><div><h3>Podcast coming soon</h3><p>Module {selectedModule.id} podcast is being prepared. Meanwhile revise with FlashCards and CheatSheets.</p></div><button className="btn primary" onClick={() => chooseTab('FlashCards')}>Open FlashCards</button></div>}
         </div>}
@@ -3510,7 +3495,7 @@ export default function App() {
             })}</div>
             {selectedComic && <section ref={comicReaderRef} className={'comic-reader color-' + selectedModule.id + (comicExpanded ? ' comic-reader-expanded' : '') + (comicFullscreen ? ' comic-reader-fullscreen' : '')} onContextMenu={e => e.preventDefault()}>
               <div className="comic-reader-head"><div><span className="module-no">MODULE {selectedModule.id} COMIC • PART {selectedComic.part_no}</span><h2>{comicDisplayTitle(selectedComic, selectedModule.id)}</h2><p>{comicDisplayDescription(selectedComic, selectedModule.id)}</p></div></div>
-              {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. Unlock Module {selectedModule.id} once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
+              {comicLocked ? <div className="comic-locked"><span>🔒</span><h3>Part {selectedComic.part_no} is in the Lifetime Pack</h3><p>Part 1 is free for every learner. 🔥 50% Launch Offer: Module Pack <s>₹599</s> ₹299, All 8 Modules <s>₹3,999</s> ₹1,999. Unlock once and read all current and future comic parts with lifetime validity.</p><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div> : <>
                 <div className="comic-toolbar"><button className="btn small-btn" disabled={comicZoom <= 50} onClick={() => setComicZoom(z => Math.max(50, z - 25))}>− Zoom</button><strong>{comicZoom}%</strong><button className="btn small-btn" disabled={comicZoom >= 300} onClick={() => setComicZoom(z => Math.min(300, z + 25))}>+ Zoom</button><button className="btn small-btn" onClick={() => setComicZoom(100)}>Reset</button><button className="btn primary small-btn comic-fullscreen-btn" onClick={toggleComicFullscreen}>{comicFullscreen || comicExpanded ? 'Exit Full Screen' : '⛶ Full Screen Here'}</button></div>
                 <div className="comic-page-stage" onClick={() => { if ((comicFullscreen || comicExpanded) && Date.now() - comicLastTouchRef.current > 600) setComicFsControls(v => !v) }}>
                   <div ref={comicPageScrollRef} className="comic-page-scroll" onTouchStart={onComicTouchStart} onTouchMove={onComicTouchMove} onTouchEnd={onComicTouchEnd}>
@@ -3544,7 +3529,7 @@ export default function App() {
                 const key = selectedModule.id + '-quiz' + n
                 const unlocked = n === 1 || unlocks[key] || hasPack(selectedModule.id)
                 const quizAttempts = attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'quiz' && a.quizNo === n); const attemptCount = quizAttempts.length; const best = Math.max(0, ...quizAttempts.map(a => a.score))
-                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/20' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn indigo" disabled={broken > 0} onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Quiz' : 'Unlock Quiz'}</button></div>
+                return <div className={'card quiz-card color-' + ((n - 1) % 8 + 1)} key={n}><span className="module-no">📝 20Qs</span><h3>Practice Quiz {n}</h3><p className="muted">Grand Test {set.set_no} • Part {part}/5<br />{n === 1 ? 'Free' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited' : unlocked ? 'Unlocked' : 'Locked • ₹20 → ₹10 (50% OFF)'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/20' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn indigo" disabled={broken > 0} onClick={() => requestQuiz(selectedModule, n, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Quiz' : 'Unlock Quiz ₹10'}</button></div>
               })}</div>
             </section>
           })}
@@ -3558,7 +3543,7 @@ export default function App() {
               const grandAttemptsForSet = attempts.filter(a => a.moduleId === selectedModule.id && a.type === 'grand' && (a.setNo || a.quizNo || 1) === set.set_no); const attemptCount = grandAttemptsForSet.length; const best = Math.max(0, ...grandAttemptsForSet.map(a => a.score))
               const range = practiceRange(set.set_no)
               const broken = brokenQuestionCount(set.questions)
-              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/100' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn primary" disabled={broken > 0} onClick={() => requestGrand(selectedModule, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no}</button></div>
+              return <div className={'card grand-card color-' + ((set.set_no - 1) % 8 + 1)} key={set.set_no}><span className="module-no">🏆 100Qs</span><h3>Grand Test {set.set_no}</h3><p className="muted">Full module topics • Practice Quiz {range[0]}-{range[1]}<br />{set.sample ? 'Sample set' : hasPack(selectedModule.id) ? 'Lifetime Pack • Unlimited attempts' : unlocked ? 'Unlocked • Unlimited attempts' : 'Locked • ₹99 → ₹49 (50% OFF)'}{attemptCount ? ' - Attempts: ' + attemptCount + (best ? ' - Best score: ' + best + '/100' : '') : ''}</p>{broken > 0 && <p className="test-update-warning">⚠️ Question update pending</p>}<button className="btn primary" disabled={broken > 0} onClick={() => requestGrand(selectedModule, set.set_no)}>{broken > 0 ? 'Update Pending' : unlocked ? 'Start Grand Test ' + set.set_no : 'Unlock Grand Test ' + set.set_no + ' ₹49'}</button></div>
             })}
             {selectedRealQuestionSets.length < 5 && Array.from({ length: 5 - Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) }, (_, i) => {
               const setNo = Math.max(selectedRealQuestionSets.length, selectedQuestionSets.length) + i + 1

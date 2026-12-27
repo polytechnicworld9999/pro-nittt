@@ -771,3 +771,17 @@ body.comic-expanded-open{ overflow:hidden; }
   .quiz-timer-actions .btn{width:100%}
   .test-paused-actions .btn{width:100%}
 }
+
+/* V8.9.12 - 50% Launch Offer visibility */
+.launch-offer-main{margin:0 0 18px}
+.launch-offer-main s{color:#fbcfe8;text-decoration-thickness:2px}
+.launch-offer-main b{color:#fde68a}
+.price-card .offer-price{justify-content:flex-start}
+.price-card .offer-price strong{font-size:inherit}
+.price-card .offer-price s{font-size:24px}
+.save-line{margin:-4px 0 12px;color:#15803d;font-weight:1000}
+@media(max-width:640px){
+  .launch-offer-main .row{width:100%}
+  .launch-offer-main .row .btn{flex:1}
+  .price-card .offer-price s{font-size:20px}
+}
