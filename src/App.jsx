@@ -514,8 +514,8 @@ export default function App() {
 
   const member = useMemo(() => user ? {
     id: user.id, email: user.email,
-    name: profile?.name || user.user_metadata?.full_name || user.user_metadata?.name || '',
-    mobile: profile?.mobile || '', dept: profile?.dept || '', college: profile?.college || '',
+    name: profile?.name || user.user_metadata?.full_name || user.user_metadata?.name || '', avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
+    mobile: profile?.mobile || '', nitttId: profile?.nittt_id || '', dept: profile?.dept || '', college: profile?.college || '',
     city: profile?.city || '', state: profile?.state || '', exp: profile?.exp || '',
     attempts, unlocked: unlocks, flashViewed, resourcesViewed
   } : null, [user, profile, attempts, unlocks, flashViewed, resourcesViewed])
@@ -1495,12 +1495,17 @@ export default function App() {
   }
   useEffect(() => { window.scrollTo(0, 0) }, [view])
   useEffect(() => {
-    if (view === 'profile' && member) setProfileForm({ name: member.name, mobile: member.mobile, dept: member.dept, college: member.college, city: member.city, state: member.state, exp: member.exp })
+    if (view === 'profile' && member) setProfileForm({ name: member.name, mobile: member.mobile, nittt_id: member.nitttId, dept: member.dept, college: member.college, city: member.city, state: member.state, exp: member.exp })
   }, [view, user?.id])
   async function saveProfile() {
     if (!user) return
     const data = { id: user.id, email: user.email, ...profileForm, updated_at: new Date().toISOString() }
-    const { data: saved, error: err } = await supabase.from('profiles').upsert(data).select().maybeSingle()
+    let { data: saved, error: err } = await supabase.from('profiles').upsert(data).select().maybeSingle()
+    if (err && String(err.message || '').includes('nittt_id')) {
+      const fallback = { ...data }; delete fallback.nittt_id
+      const retry = await supabase.from('profiles').upsert(fallback).select().maybeSingle(); saved = retry.data; err = retry.error
+      if (!err) setMessage('Profile saved. Run supabase-update-v8-9-18-nittt-id.sql once in Supabase to save your NITTT ID.')
+    }
     if (err) { setError(err.message); return }
     if (saved) setProfile(saved); setError(''); setMessage('Profile updated successfully.')
   }
@@ -3338,15 +3343,37 @@ export default function App() {
           <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
           <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
           <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
-          {banner.certificate && <div className="sample-certificate" aria-label="Sample NITTT certificate preview">
+          {banner.certificate && <div className="sample-certificate cert-portrait" aria-label="Sample NITTT certificate preview" onContextMenu={e => e.preventDefault()} onDragStart={e => e.preventDefault()}>
             <span className="sample-watermark">SAMPLE</span>
-            <div className="sample-cert-head">🏅 AICTE • NITTT</div>
-            <div className="sample-cert-title">Certificate of Completion</div>
-            <p>This is to certify that</p>
-            <div className="sample-cert-name">{member?.name || 'Your Name Here'}</div>
-            <p>has successfully completed all <strong>8 Modules</strong> of the<br />National Initiative for Technical Teachers Training</p>
-            <div className="sample-cert-foot"><span>Module 1 ✓</span><span>Module 2 ✓</span><span>Module 3 ✓</span><span>Module 4 ✓</span><span>Module 5 ✓</span><span>Module 6 ✓</span><span>Module 7 ✓</span><span>Module 8 ✓</span></div>
-            <small>Sample preview only. Official certificate is issued by NITTT.</small>
+            <span className="sample-ribbon">SAMPLE PREVIEW</span>
+            <div className="cert-no-row"><span>No: SAMPLE/2027/NITTT-0001</span><span className="cert-qr">▦<small>SAMPLE</small></span></div>
+            <div className="cert-top-row">
+              <span className="cert-mooc">MOOCs</span>
+              <span className="sample-emblem">🎓</span>
+              <span className="sample-photo">{member?.avatar ? <img src={member.avatar} alt="" draggable="false" referrerPolicy="no-referrer" /> : <><span>👤</span><small>PHOTO</small></>}</span>
+            </div>
+            <div className="cert-hindi-head">अखिल भारतीय तकनीकी शिक्षा परिषद</div>
+            <div className="cert-blue-ribbon">प्रमाणपत्र</div>
+            <p className="cert-line">प्रमाणित किया जाता है कि</p>
+            <div className="cert-name-hindi">{member?.name || 'Your Name Here'}</div>
+            <p className="cert-line">एनआईटीटीटी पंजीकरण क्रमांक: <strong>{member?.nitttId || 'XXXXXXXXXX'}</strong></p>
+            <p className="cert-line cert-red">ने राष्ट्रीय तकनीकी शिक्षक प्रशिक्षण पहल के अंतर्गत</p>
+            <div className="cert-module-list hindi">{['मॉड्यूल 1 : तकनीकी शिक्षा की ओर अभिविन्यास एवं पाठ्यचर्या पहलू','मॉड्यूल 2 : व्यावसायिक नैतिकता एवं स्थिरता','मॉड्यूल 3 : संचार कौशल, माध्यम एवं ज्ञान प्रसार','मॉड्यूल 4 : अनुदेशात्मक योजना एवं वितरण','मॉड्यूल 5 : प्रौद्योगिकी सक्षम अधिगम एवं आजीवन स्व-अधिगम','मॉड्यूल 6 : विद्यार्थी मूल्यांकन एवं आकलन','मॉड्यूल 7 : रचनात्मक समस्या समाधान, नवाचार एवं सार्थक अनुसंधान एवं विकास','मॉड्यूल 8 : संस्थागत प्रबंधन एवं प्रशासनिक प्रक्रियाएँ'].map((m, i) => <span key={i}>{m}</span>)}</div>
+            <p className="cert-line cert-red">को सफलतापूर्वक पूर्ण किया।</p>
+            <div className="cert-english-head">All India Council for Technical Education (AICTE)</div>
+            <div className="cert-blue-ribbon">Certificate</div>
+            <p className="cert-line">This is to certify that</p>
+            <div className="cert-name-english">{member?.name || 'Your Name Here'}</div>
+            <p className="cert-line">NITTT Registration No: <strong>{member?.nitttId || 'XXXXXXXXXX'}</strong></p>
+            <p className="cert-line"><strong>has successfully completed</strong></p>
+            <div className="cert-module-list">{MODULES.map(mod => <span key={mod.id}>Module {mod.id} : {mod.name}</span>)}</div>
+            <p className="cert-line">of</p>
+            <div className="cert-nittt-head">National Initiative for Technical Teachers Training</div>
+            <div className="cert-directors">
+              {[['Director','NITTTR, Bhopal'],['Director','NITTTR, Chandigarh'],['Member Secretary','AICTE'],['Director','NITTTR, Chennai'],['Director','NITTTR, Kolkata']].map(([role, place], i) => <div key={i}><span className="cert-mini-emblem">🎓</span><strong>{role}</strong><small>{place}</small></div>)}
+            </div>
+            <div className="cert-date">FEBRUARY 2027</div>
+            <small>Sample preview only. Official certificate is issued by NITTT.{member && !member.nitttId ? ' Add your NITTT Registration ID in My Profile to see it here.' : ''}</small>
           </div>}
           {banner.schedule && <div className="table-scroll"><table><thead><tr><th>Day</th><th>Shift</th><th>Module</th><th>Module Name</th></tr></thead><tbody>{SCHEDULE.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>}
           {banner.link && <p><a href={banner.link.href} target="_blank" rel="noreferrer">{banner.link.label}</a></p>}
@@ -3668,7 +3695,7 @@ export default function App() {
         <h1>My Profile</h1>
         <div className="card" style={{ maxWidth: 640 }}>
           <p className="muted">Google Email: <strong>{member.email}</strong></p>
-          {[['name', 'Name'], ['mobile', 'Mobile / WhatsApp Number (optional)'], ['dept', 'Department / Branch'], ['college', 'College'], ['city', 'City'], ['state', 'State'], ['exp', 'Teaching Experience']].map(([key, label]) => (
+          {[['name', 'Name'], ['nittt_id', 'NITTT Registration ID'], ['mobile', 'Mobile / WhatsApp Number (optional)'], ['dept', 'Department / Branch'], ['college', 'College'], ['city', 'City'], ['state', 'State'], ['exp', 'Teaching Experience']].map(([key, label]) => (
             <div key={key}><label>{label}</label><input value={profileForm[key] || ''} onChange={e => setProfileForm({ ...profileForm, [key]: e.target.value })} /></div>
           ))}
           {error && <div className="error">{error}</div>}
