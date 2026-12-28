@@ -125,6 +125,7 @@ const SCHEDULE = [
 const BANNERS = [
   { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
   { tag: '📚 ORIGINAL SYLLABUS + PYQs', title: 'Material & Tests Prepared from Original NITTT Syllabus + PYQs', color: 'linear-gradient(135deg,#7c2d12,#ea580c 55%,#db2777)', points: ['Every MindMap, FlashCard, CheatSheet, Summary, PPT, Podcast and Comic follows the original AICTE NITTT syllabus, topic by topic.', 'Practice Quizzes and Grand Tests are prepared from the original syllabus and previous year questions (PYQs) pattern.', 'No random material. Study exactly what the exam asks, module by module, and practice like the real exam.'], cta: true },
+  { tag: '🏅 SAMPLE CERTIFICATE BY NITTT', title: 'Your Name on the NITTT Certificate!', color: 'linear-gradient(135deg,#713f12,#ca8a04 55%,#db2777)', points: ['Clear each module and earn the Module Completion Certificate issued by NITTT.', 'Complete all 8 modules for the First Phase completion certificate.', 'Final training completion certificate is issued after successful completion of all three phases. Start today, finish with your certificate!'], cta: true, certificate: true },
   { tag: 'AICTE NITTT', title: 'AICTE NITTT Scheme', color: 'linear-gradient(135deg,#312e81,#6d28d9)', points: ['The AICTE has framed a Scheme National Initiative for Technical Teachers Training (NITTT).', 'The objective of the Scheme is to build a better educational ecosystem.', 'It focuses on the capacity building of technical teachers, leading them to important facets of new teaching methodology and innovative means of knowledge transfer.'] },
   { tag: 'FINAL EXAMS BY NTA', title: 'Modules Final Exams by NTA', color: 'linear-gradient(135deg,#065f46,#059669)', points: ['The Modules Final Exams will be conducted by NTA.', 'Exam Registrations will be done in JAN 2027 on the NITTT portal.', 'Tentative exam dates: 5, 6, 12 & 13 February 2027. Results will be in Feb 2027.', 'The mode of exam is online proctored.', 'Candidates will be required to appear in the Exam on Laptop / Desktops / PCs only from their Office / Home.', 'They are not required to visit any exam centre for taking the exam.'], link: { href: 'https://nittt.ac.in/', label: 'nittt.ac.in' } },
   { tag: 'EXAM FORMAT', title: 'Exam Format of NITTT Exam', color: 'linear-gradient(135deg,#9a3412,#ea580c)', points: ['Duration of the exam is 120 minutes.', 'The paper comprises 100 MCQs. Each question will have 4 options.', 'Candidates will be required to mark any one of the options, which is the most appropriate answer, as their response. Total Marks are 100.', 'The test is delivered in English Only.', 'There is no negative marking.', 'A candidate is required to login at least 30 minutes before his/her exam starts.'] },
@@ -139,7 +140,7 @@ const BANNERS = [
   { tag: 'LEARN ON THE GO', title: 'Learn Quickly and Easily, Freely and On the Go with Pro-NITTT', color: 'linear-gradient(135deg,#14532d,#16a34a)', points: ['Learn anytime, anywhere on your mobile.', 'Quick revision with FlashCards, MindMaps, CheatSheets and Summaries.', 'Practice on the go with 20Qs quizzes.', 'Perfect for busy Technical Teachers.'], cta: true }
 ]
 
-const BANNER_ICONS = ['👑', '📚', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
+const BANNER_ICONS = ['👑', '📚', '🏅', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
 const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Summary Video': '🎬 Summary Video', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
@@ -3332,6 +3333,33 @@ export default function App() {
     </div>)
   }
 
+  const bannerSection = (
+        <section className="banner" key={bannerIdx} style={{ background: banner.color }} onTouchStart={bannerSwipeStart} onTouchEnd={bannerSwipeEnd} onMouseDown={bannerSwipeStart} onMouseUp={bannerSwipeEnd}>
+          <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
+          <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
+          <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
+          {banner.certificate && <div className="sample-certificate" aria-label="Sample NITTT certificate preview">
+            <span className="sample-watermark">SAMPLE</span>
+            <div className="sample-cert-head">🏅 AICTE • NITTT</div>
+            <div className="sample-cert-title">Certificate of Completion</div>
+            <p>This is to certify that</p>
+            <div className="sample-cert-name">{member?.name || 'Your Name Here'}</div>
+            <p>has successfully completed all <strong>8 Modules</strong> of the<br />National Initiative for Technical Teachers Training</p>
+            <div className="sample-cert-foot"><span>Module 1 ✓</span><span>Module 2 ✓</span><span>Module 3 ✓</span><span>Module 4 ✓</span><span>Module 5 ✓</span><span>Module 6 ✓</span><span>Module 7 ✓</span><span>Module 8 ✓</span></div>
+            <small>Sample preview only. Official certificate is issued by NITTT.</small>
+          </div>}
+          {banner.schedule && <div className="table-scroll"><table><thead><tr><th>Day</th><th>Shift</th><th>Module</th><th>Module Name</th></tr></thead><tbody>{SCHEDULE.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>}
+          {banner.link && <p><a href={banner.link.href} target="_blank" rel="noreferrer">{banner.link.label}</a></p>}
+          {banner.cta && (member ? <button className="btn primary" onClick={() => openModule(focusModule)}>Continue Learning →</button> : <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>)}
+          <button type="button" className="banner-arrow banner-arrow-left" onClick={() => goBanner(-1)} aria-label="Previous banner">{'<'}</button>
+          <button type="button" className="banner-arrow banner-arrow-right" onClick={() => goBanner(1)} aria-label="Next banner">{'>'}</button>
+          <div className="banner-nav">
+            {BANNERS.map((_, i) => <button key={i} className={'dot' + (i === bannerIdx ? ' active' : '')} onClick={() => setBannerIdx(i)} aria-label={'Banner ' + (i + 1)} />)}
+            <span>{bannerIdx + 1} / {BANNERS.length}</span>
+          </div>
+        </section>
+  )
+
   return (<div>{musicButton}
     <header className="header">
       <button className="logo" onClick={() => setView(member ? 'dashboard' : 'home')}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button>
@@ -3352,20 +3380,7 @@ export default function App() {
       {(view === 'home' || !member) && view !== 'quiz' && (<>
         {launchOfferStrip}
         {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
-        <section className="banner" key={bannerIdx} style={{ background: banner.color }} onTouchStart={bannerSwipeStart} onTouchEnd={bannerSwipeEnd} onMouseDown={bannerSwipeStart} onMouseUp={bannerSwipeEnd}>
-          <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
-          <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
-          <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
-          {banner.schedule && <div className="table-scroll"><table><thead><tr><th>Day</th><th>Shift</th><th>Module</th><th>Module Name</th></tr></thead><tbody>{SCHEDULE.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td></tr>)}</tbody></table></div>}
-          {banner.link && <p><a href={banner.link.href} target="_blank" rel="noreferrer">{banner.link.label}</a></p>}
-          {banner.cta && !member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Continue with Google</button>}
-          <button type="button" className="banner-arrow banner-arrow-left" onClick={() => goBanner(-1)} aria-label="Previous banner">{'<'}</button>
-          <button type="button" className="banner-arrow banner-arrow-right" onClick={() => goBanner(1)} aria-label="Next banner">{'>'}</button>
-          <div className="banner-nav">
-            {BANNERS.map((_, i) => <button key={i} className={'dot' + (i === bannerIdx ? ' active' : '')} onClick={() => setBannerIdx(i)} aria-label={'Banner ' + (i + 1)} />)}
-            <span>{bannerIdx + 1} / {BANNERS.length}</span>
-          </div>
-        </section>
+        {bannerSection}
         {!member && <div className="home-cta-row"><button className="btn primary" style={{ fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>{!appInstalled && <button className="btn install-app-btn" onClick={installApp}>📱 Install App</button>}</div>}
         <section className="feature-strip">
           <div className="feature-card color-2"><span>🌳</span><h3>See the Full Picture</h3><p>Tree MindMaps open branch by branch.</p></div>
@@ -3404,6 +3419,7 @@ export default function App() {
 
       {member && view === 'dashboard' && (<>
         <section className="dashboard-hero"><div><span className="banner-tag">MY LEARNING JOURNEY</span><h1>Welcome{member.name ? ', ' + member.name : ''}! 👋</h1><p>{member.email} - Keep learning, keep shining!</p></div><div className="hero-badge">{overall}%<span>Overall</span></div></section>
+        {bannerSection}
         <section className="today-plan"><div><span className="banner-tag">TODAY'S 10-MINUTE PLAN</span><h2>Start with Module {focusModule.id} 🚀</h2><p>Small steps daily. Big confidence in the final exam.</p></div><div className="today-actions"><button className="btn indigo" onClick={() => openModuleTab(focusModule, 'MindMap')}>🌳 MindMap</button><button className="btn primary" onClick={() => openModuleTab(focusModule, 'FlashCards')}>🃏 FlashCards</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Comics')}>💬 Comics</button><button className="btn" onClick={() => openModuleTab(focusModule, 'Podcast')}>🎧 Podcast</button><button className="btn" onClick={() => requestQuiz(focusModule, 1)}>📝 Free Quiz</button></div></section>
         {launchOfferStrip}
         {weakTopicsSection}
