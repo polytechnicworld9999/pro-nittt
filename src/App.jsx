@@ -4,15 +4,13 @@ import { supabase } from './supabaseClient.js'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 const UPI_ID = 'pronittt@okicici'
-const CONTACT_EMAIL = 'pro.nittt8@gmail.com'
+const CONTACT_EMAIL = 'support@pro-nittt.in'
 const PRICES = {
   quiz: { mrp: 20, offer: 10 },
   grand: { mrp: 99, offer: 49 },
   module: { mrp: 599, offer: 299 },
   all: { mrp: 3999, offer: 1999 }
 }
-const PHONEPE_TEST_PAYMENT_LINK = 'https://mercury-uat.phonepe.com/transact/uat_v3?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHBpcmVzT24iOjE3OTgyMjMwNDg0MjksIm1lcmNoYW50SWQiOiJNMjM0RFdZODBNR0NTIiwibWVyY2hhbnRPcmRlcklkIjoiT01QTDI2MTIyNTE3MjQwODQyNzE0MzgzOTYifQ.AYkxQC5QVRXY1hrhdmGEcdd71zpQLT7SZ8NkHhixGjI'
-const PHONEPE_TEST_EXPIRES = '25 Dec 2026, 11:54 PM IST'
 
 const MODULES = [
   { id: 1, name: 'Orientation towards Technical Education & Curriculum Aspects', topics: ['Technical education system', 'Curriculum design', 'Outcome based education', 'NBA accreditation', 'Curriculum aspects', 'Industry relevance'] },
@@ -345,25 +343,42 @@ function sortComicParts(parts) {
 function comicResumeKey(moduleId) { return 'pronittt_comic_part_' + moduleId }
 
 function LegalPage({ type }) {
-  const privacy = type === 'privacy'
+  const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', refund: 'Refund and Cancellation Policy', contact: 'Contact Us' }
   return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
-      <h1>{privacy ? 'Privacy Policy' : 'Terms of Service'}</h1>
-      <p className="muted">Pro-NITTT - Last updated: 27 December 2026</p>
-      {privacy ? (<>
+      <h1>{titles[type] || 'Privacy Policy'}</h1>
+      <p className="muted">Pro-NITTT - Last updated: 31 December 2026</p>
+      {type === 'privacy' && (<>
         <h3>Information we collect</h3><p>When you sign in with Google, we receive your name and email address. You may optionally add your mobile or WhatsApp number, department, college, city, state and teaching experience. We also save your learning progress, quiz attempts and unlocked tests.</p>
         <h3>How we use information</h3><p>We use this information to provide your Pro-NITTT account, save your progress across devices, unlock purchased quizzes and tests, improve learning content and contact you about the service.</p>
-        <h3>Payments</h3><p>Payments are made through UPI apps. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
+        <h3>Payments</h3><p>Payments are made through UPI apps or our payment gateway partners. Pro-NITTT does not collect or store your UPI PIN, bank password or card details.</p>
         <h3>Leaderboard</h3><p>To motivate learners, the public leaderboard may show your display name in short form, department, leaderboard points, attempts and best Grand Test score. Your email, mobile number and college are not shown on the leaderboard.</p>
         <h3>Emails</h3><p>We may send account emails such as a welcome message, Grand Test result, pack activation confirmation and progress reminders to your registered email address. Progress reminder emails include an unsubscribe link. You can also contact us to stop reminder emails.</p>
         <h3>Sharing</h3><p>We do not sell your personal information. Data is stored using Supabase and the website is hosted on Vercel. Transactional emails are delivered through our email service provider.</p>
         <h3>Your choices</h3><p>You can update your profile in the app. For account or data deletion requests, contact us by email.</p>
-      </>) : (<>
+      </>)}
+      {type === 'terms' && (<>
         <h3>Service</h3><p>Pro-NITTT provides learning resources, practice quizzes and grand tests to help Technical Teachers prepare for the 8 AICTE NITTT modules.</p>
         <h3>Statutory Disclaimer</h3><p>Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, NTA, or the Ministry of Education. Always confirm official notifications, dates and rules on the official websites.</p>
         <h3>Account</h3><p>You are responsible for keeping your Google account secure and for activity under your Pro-NITTT account.</p>
         <h3>Paid tests and lifetime packs</h3><p>Some practice quizzes and grand tests are unlocked after payment. Launch offer prices are Practice Quiz ₹10 (regular ₹20), Grand Test ₹49 (regular ₹99), single-module pack ₹299 (regular ₹599) and all-8-modules pack ₹1,999 (regular ₹3,999). Packs have lifetime validity for the purchased Pro-NITTT content and unlimited quiz attempts. Offer prices may change in future. If a paid test does not unlock, contact us with your registered email and payment details.</p>
+        <h3>Refunds and cancellation</h3><p>Please read our <a href="/refund">Refund and Cancellation Policy</a>. In short, duplicate payments and payments where access could not be activated are eligible for activation or refund, while digital access that has been unlocked and used is not refundable.</p>
         <h3>Content use</h3><p>Learning content is for viewing and listening inside Pro-NITTT for your personal exam preparation only. Downloading, copying, printing, recording, reselling or publicly redistributing Pro-NITTT content is not permitted.</p>
+      </>)}
+      {type === 'refund' && (<>
+        <h3>Payment issue? Start here</h3><p>If your amount was deducted but your quiz, Grand Test or pack did not unlock, please do not pay again. Email <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a> from your registered email address with your payment amount, payment date and UPI transaction or UTR details. We will verify the payment and activate your access. If activation is not possible, we will refund the amount as explained below.</p>
+        <h3>Digital service</h3><p>Pro-NITTT provides digital learning access such as practice quizzes, Grand Tests and lifetime packs. Access is activated on your registered Pro-NITTT account after successful payment.</p>
+        <h3>When a refund is given</h3><p>A refund or activation will be provided if you were charged twice for the same purchase, or if your payment was successful but the purchased quiz, Grand Test or pack could not be activated on your account. If you purchased a wrong module pack by mistake and have not used it, contact us within 7 days of payment and we will help you correct it.</p>
+        <h3>When a refund is not given</h3><p>Because this is digital access, refunds are not provided after the purchased quiz, Grand Test or pack has been unlocked and used, or for change of mind after activation. Lifetime packs remain active on your account with unlimited attempts.</p>
+        <h3>How to request</h3><p>Email us from your registered email address with your name, payment amount, payment date and UPI transaction or UTR details. We will verify the payment and either activate your access or process the eligible refund.</p>
+        <h3>Refund timeline</h3><p>Approved refunds are sent back to the original payment source within 7 to 10 working days, depending on your bank or UPI app.</p>
+        <h3>Cancellation</h3><p>There is no subscription or auto-debit in Pro-NITTT, so there is nothing to cancel for future charges. Every purchase is a one-time payment made by you.</p>
+      </>)}
+      {type === 'contact' && (<>
+        <h3>Support email</h3><p>For account, payment, content or technical support, email us at <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a>. We usually reply within 24 to 48 working hours.</p>
+        <h3>Payment issues</h3><p>If a paid quiz, Grand Test or pack did not unlock, please include your registered email address, payment amount, payment date and UPI transaction or UTR details in your email so we can activate your access quickly.</p>
+        <h3>Feedback inside the app</h3><p>After signing in, you can also use the Feedback option inside Pro-NITTT for content corrections, test issues, payment errors and suggestions.</p>
+        <h3>Enterprise details</h3><p>Pro-NITTT is operated by UNIQUEPROTECH.<br />Udyam Registration Number: UDYAM-TS-084115720<br />Website: <a href="https://pro-nittt.in">pro-nittt.in</a></p>
       </>)}
       <h3>Contact</h3><p>Email: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p>
       <p><strong>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</strong><br />Udyam Registration Number: UDYAM-TS-084115720<br />Name of Enterprise: UNIQUEPROTECH</p>
@@ -374,6 +389,8 @@ function LegalPage({ type }) {
 export default function App() {
   if (window.location.pathname === '/privacy') return <LegalPage type="privacy" />
   if (window.location.pathname === '/terms') return <LegalPage type="terms" />
+  if (window.location.pathname === '/refund') return <LegalPage type="refund" />
+  if (window.location.pathname === '/contact') return <LegalPage type="contact" />
   const [isAdminRoute] = useState(() => window.location.pathname.replace(/\/$/, '') === '/admin' || window.location.hash === '#/admin')
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -2758,14 +2775,6 @@ export default function App() {
         <small>You save Rs.{Math.max(0, Number(payment.mrp || payment.amount) - Number(payment.amount)).toLocaleString('en-IN')}/-</small>
       </div>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
-      {payment.type.includes('pack') && <div className="phonepe-test-box">
-        <strong>🧪 PhonePe Business Test Payment</strong>
-        <p>Scan this QR code, or tap the button to open the PhonePe test payment page.</p>
-        <img className="phonepe-qr" src="/phonepe-test-qr.png" alt="PhonePe test payment QR code" />
-        <a className="btn phonepe-btn" href={PHONEPE_TEST_PAYMENT_LINK} target="_blank" rel="noreferrer">Open PhonePe Test Payment</a>
-        <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={async () => { try { await navigator.clipboard.writeText(PHONEPE_TEST_PAYMENT_LINK); setPhonePeCopied(true) } catch {} }}>{phonePeCopied ? '✅ Test Link Copied' : 'Copy Test Payment Link'}</button>
-        <small>Test link only. Expires {PHONEPE_TEST_EXPIRES}. After test payment, tap “I Have Paid” below to activate.</small>
-      </div>}
       <p className="muted">Pay using any UPI app to:</p><p data-allow-copy style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
       <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
       <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
@@ -3709,7 +3718,7 @@ export default function App() {
         </div>
       </>)}
     </main>
-    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.<br />Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div></footer>
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a> | <a href="/refund">Refund &amp; Payment Issues</a> | <a href="/contact">Contact Us</a><p className="footer-email">Support: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.<br />Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div></footer>
     {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>}
     {installHelpModal}{authModal}{paymentModal}{feedbackModal}
   </div>)

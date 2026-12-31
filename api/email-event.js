@@ -1,7 +1,7 @@
 // Pro-NITTT transactional emails: welcome, Grand Test result, pack activation.
 // Runs only on Vercel serverless. Secrets must stay in Vercel Environment Variables.
 
-export const CONTACT_EMAIL = 'pro.nittt8@gmail.com'
+export const CONTACT_EMAIL = 'support@pro-nittt.in'
 export const SITE_URL = (process.env.SITE_URL || 'https://pro-nittt.in').replace(/\/$/, '')
 
 export function supabaseConfig() {
