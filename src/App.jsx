@@ -342,8 +342,24 @@ function sortComicParts(parts) {
 }
 function comicResumeKey(moduleId) { return 'pronittt_comic_part_' + moduleId }
 
+
+function setPageSeo({ title, description, path }) {
+  document.title = title
+  const url = 'https://pro-nittt.in' + path
+  const setAttr = (selector, attr, value) => { const el = document.querySelector(selector); if (el) el.setAttribute(attr, value) }
+  setAttr('meta[name="description"]', 'content', description)
+  setAttr('link[rel="canonical"]', 'href', url)
+  setAttr('link[hreflang="en-IN"]', 'href', url)
+  setAttr('meta[property="og:title"]', 'content', title)
+  setAttr('meta[property="og:description"]', 'content', description)
+  setAttr('meta[property="og:url"]', 'content', url)
+  setAttr('meta[name="twitter:title"]', 'content', title)
+  setAttr('meta[name="twitter:description"]', 'content', description)
+}
+
 function LegalPage({ type }) {
-  const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', refund: 'Refund and Cancellation Policy', contact: 'Contact Us' }
+  const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', refund: 'Refund and Cancellation Policy', contact: 'Contact Us', grievance: 'Grievance Policy', about: 'About Us', pricing: 'Pricing', faq: 'Frequently Asked Questions' }
+  useEffect(() => { setPageSeo({ title: (titles[type] || 'Privacy Policy') + ' | Pro-NITTT', description: (titles[type] || 'Privacy Policy') + ' of Pro-NITTT, the NITTT 8 modules preparation platform for Technical Teachers with mock tests, previous papers practice and Grand Tests. Support: ' + CONTACT_EMAIL, path: '/' + type }) }, [type])
   return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
       <h1>{titles[type] || 'Privacy Policy'}</h1>
@@ -380,6 +396,45 @@ function LegalPage({ type }) {
         <h3>Feedback inside the app</h3><p>After signing in, you can also use the Feedback option inside Pro-NITTT for content corrections, test issues, payment errors and suggestions.</p>
         <h3>Enterprise details</h3><p>Pro-NITTT is operated by UNIQUEPROTECH.<br />Udyam Registration Number: UDYAM-TS-084115720<br />Website: <a href="https://pro-nittt.in">pro-nittt.in</a></p>
       </>)}
+      {type === 'grievance' && (<>
+        <h3>How to raise a grievance</h3><p>If you have a complaint about payment, access, content or our service, email <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a> with the word Grievance in the subject line. Please include your registered email address, a clear description of the issue and, for payment complaints, the payment amount, payment date and UPI transaction or UTR details.</p>
+        <h3>What happens next</h3><p>We will acknowledge your grievance within 48 working hours. We aim to resolve grievances within 15 working days. If more time is needed, we will inform you by email.</p>
+        <h3>Payment grievances</h3><p>For amount deducted but access not activated, duplicate payment or refund related complaints, please also read our <a href="/refund">Refund and Cancellation Policy</a>. Eligible refunds are sent to the original payment source within 7 to 10 working days after approval.</p>
+        <h3>Enterprise details</h3><p>Pro-NITTT is operated by UNIQUEPROTECH.<br />Udyam Registration Number: UDYAM-TS-084115720<br />Website: <a href="https://pro-nittt.in">pro-nittt.in</a></p>
+      </>)}
+      {type === 'about' && (<>
+        <h3>Who we are</h3><p>Pro-NITTT is an independent learning platform created to help Technical Teachers prepare for all 8 AICTE NITTT modules in a simple, enjoyable and affordable way. Pro-NITTT is operated by UNIQUEPROTECH.</p>
+        <h3>What we offer</h3><p>For every module, Pro-NITTT provides comic stories, MindMaps, FlashCards, Cheat Sheets, presentations, podcasts, summary videos, 20Qs Practice Quizzes with Instant Review explanations and 5+ Grand Tests of 100Qs each. Learners can track progress, accuracy and weak topics inside the app.</p>
+        <h3>How our material is prepared</h3><p>Our learning material and tests are prepared using the original NITTT syllabus and previous year questions pattern, so that practice stays close to the real examination.</p>
+        <h3>Our promise</h3><p>Start free, learn at your own pace on mobile or computer, and pay only for the quiz, Grand Test or pack you need. There is no subscription and no auto-debit.</p>
+        <h3>Enterprise details</h3><p>Pro-NITTT is operated by UNIQUEPROTECH.<br />Udyam Registration Number: UDYAM-TS-084115720<br />Website: <a href="https://pro-nittt.in">pro-nittt.in</a></p>
+        <h3>Statutory Disclaimer</h3><p>Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, NTA, or the Ministry of Education. Always confirm official notifications, dates and rules on the official websites.</p>
+      </>)}
+      {type === 'pricing' && (<>
+        <h3>Simple, one-time pricing</h3><p>Start free. Pay only for what you need. There is no subscription, no auto-debit and no hidden charge. Packs have lifetime validity for the purchased Pro-NITTT content with unlimited quiz attempts.</p>
+        <div className="pricing-table">
+          <div><strong>Practice Quiz (20Qs)</strong><span><s>₹20</s> <b>₹10</b></span></div>
+          <div><strong>Grand Test (100Qs)</strong><span><s>₹99</s> <b>₹49</b></span></div>
+          <div><strong>Single Module Pack</strong><span><s>₹599</s> <b>₹299</b></span></div>
+          <div><strong>All 8 Modules Pack</strong><span><s>₹3,999</s> <b>₹1,999</b></span></div>
+        </div>
+        <p className="muted">Launch offer prices with 50% off. Offer prices may change in future, but packs already purchased remain active on your account.</p>
+        <h3>What is free?</h3><p>You can sign in free, explore the modules, read Comic Part 1 and start learning before paying anything.</p>
+        <h3>Payment and refund</h3><p>If your amount was deducted but access did not unlock, please do not pay again. Read our <a href="/refund">Refund and Cancellation Policy</a> or email us with your UPI transaction or UTR details and we will activate your access or refund the eligible amount.</p>
+      </>)}
+      {type === 'faq' && (<>
+        <div className="faq-list">
+        <details><summary>Can I start free?</summary><p>Yes. Sign in free, explore all 8 modules and read Comic Part 1 before paying anything.</p></details>
+        <details><summary>Which modules are covered?</summary><p>All 8 AICTE NITTT modules, from Orientation towards Technical Education to Institutional Management and Administrative Procedures.</p></details>
+        <details><summary>What is Instant Review?</summary><p>In Practice Quizzes, as soon as you select an option you immediately see the correct answer with explanation, so you learn while practicing.</p></details>
+        <details><summary>How many Grand Tests are there?</summary><p>Each module is designed with 5+ Grand Tests of 100Qs each, prepared from the syllabus and previous papers pattern.</p></details>
+        <details><summary>What are the prices?</summary><p>Launch offer: Practice Quiz ₹10, Grand Test ₹49, Single Module Pack ₹299 and All 8 Modules Pack ₹1,999. See our <a href="/pricing">Pricing</a> page.</p></details>
+        <details><summary>I paid but my test did not unlock. What should I do?</summary><p>Please do not pay again. Email <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a> from your registered email with payment amount, date and UPI transaction or UTR details. We will activate your access.</p></details>
+        <details><summary>Can I get a refund?</summary><p>Duplicate payments and payments where access could not be activated are eligible for activation or refund. Please read our <a href="/refund">Refund and Cancellation Policy</a>.</p></details>
+        <details><summary>Can I use Pro-NITTT like an app?</summary><p>Yes. Use the Install Pro-NITTT App button in the footer to add it to your mobile home screen.</p></details>
+        <details><summary>Is Pro-NITTT an official AICTE or NITTT website?</summary><p>No. Pro-NITTT is an independent study companion for Technical Teachers. Always confirm official notifications and dates on official websites.</p></details>
+        </div>
+      </>)}
       <h3>Contact</h3><p>Email: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p>
       <p><strong>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</strong><br />Udyam Registration Number: UDYAM-TS-084115720<br />Name of Enterprise: UNIQUEPROTECH</p>
       <p><a href="/">Back to Pro-NITTT Home</a></p>
@@ -391,7 +446,12 @@ export default function App() {
   if (window.location.pathname === '/terms') return <LegalPage type="terms" />
   if (window.location.pathname === '/refund') return <LegalPage type="refund" />
   if (window.location.pathname === '/contact') return <LegalPage type="contact" />
+  if (window.location.pathname === '/grievance') return <LegalPage type="grievance" />
+  if (window.location.pathname === '/about') return <LegalPage type="about" />
+  if (window.location.pathname === '/pricing') return <LegalPage type="pricing" />
+  if (window.location.pathname === '/faq') return <LegalPage type="faq" />
   const [isAdminRoute] = useState(() => window.location.pathname.replace(/\/$/, '') === '/admin' || window.location.hash === '#/admin')
+  useEffect(() => { if (window.location.pathname === '/') setPageSeo({ title: 'Pro-NITTT | NITTT 8 Modules Mock Tests & Previous Papers', description: 'Pro-NITTT offers NITTT 8 modules comic stories, Instant Review with explanations, MindMaps, FlashCards, podcasts, mock tests, previous papers practice, PYQ MCQs, 20Qs quizzes and 5+ Grand Tests per module.', path: '/' }) }, [])
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [profile, setProfile] = useState(null)
@@ -3718,7 +3778,7 @@ export default function App() {
         </div>
       </>)}
     </main>
-    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a> | <a href="/refund">Refund &amp; Payment Issues</a> | <a href="/contact">Contact Us</a><p className="footer-email">Support: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.<br />Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div></footer>
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><p className="footer-email">Support: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div><div className="footer-legal-line"><span>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</span><span className="footer-sep">|</span><a href="/contact">Contact Us</a><span className="footer-sep">|</span><a href="/about">About Us</a><span className="footer-sep">|</span><a href="/pricing">Pricing</a><span className="footer-sep">|</span><a href="/faq">FAQ</a><span className="footer-sep">|</span><a href="/terms">Terms of Service</a><span className="footer-sep">|</span><a href="/privacy">Privacy Policy</a><span className="footer-sep">|</span><a href="/refund">Refund &amp; Payment Issues</a><span className="footer-sep">|</span><a href="/grievance">Grievance Policy</a></div></footer>
     {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>}
     {installHelpModal}{authModal}{paymentModal}{feedbackModal}
   </div>)

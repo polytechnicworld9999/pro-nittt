@@ -868,3 +868,18 @@ body.comic-expanded-open{ overflow:hidden; }
 .footer-udyam{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;max-width:900px;margin:0 auto;padding:12px 16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;font-size:14px;line-height:1.6}
 .footer-udyam strong{color:#fde68a}
 @media(max-width:640px){.footer-udyam{display:grid;gap:4px;font-size:13px}}
+
+/* V8.9.22: small legal links line at the very bottom of the footer */
+.footer-legal-line{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.25);font-size:12.5px;font-weight:600;color:#e2e8f0;line-height:1.7}
+.footer-legal-line a{color:#e2e8f0;text-decoration:none}
+.footer-legal-line a:hover{color:#fde68a;text-decoration:underline}
+.footer-sep{opacity:.55}
+
+/* V8.9.23 Trust Pack: Pricing and FAQ pages only */
+.pricing-table{display:grid;gap:10px;margin:16px 0}
+.pricing-table>div{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px}
+.pricing-table s{color:#94a3b8;margin-right:8px}
+.pricing-table b{color:#6d28d9;font-size:20px}
+.faq-list details{border-top:1px solid #e2e8f0;padding:13px 2px}
+.faq-list summary{font-weight:900;cursor:pointer;color:#312e81;line-height:1.5}
+.faq-list p{line-height:1.75}

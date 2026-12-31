@@ -2,9 +2,7 @@
 
 - Contact email changed everywhere from pro.nittt8@gmail.com to support@pro-nittt.in:
   Privacy Policy, Terms, footer, email footer, email Reply-To and sender fallback.
-- Footer now shows Support email (it was missing) plus Refund & Payment Issues and Contact Us links.
-  The /refund page starts with a Payment issue section so learners know what to do first,
-  while the page heading stays Refund and Cancellation Policy for payment gateway review.
+- Footer now shows Support email (it was missing) plus Refund Policy and Contact Us links.
 - New pages: /refund (Refund and Cancellation Policy) and /contact (Contact Us).
   Needed for payment gateway approval. Business address and phone are not published yet;
   add them on the Contact page if the gateway asks.
