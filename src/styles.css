@@ -862,3 +862,9 @@ body.comic-expanded-open{ overflow:hidden; }
 .cert-date{position:relative;text-align:center;font-weight:900;letter-spacing:1px;font-size:13px;margin:8px 0 6px}
 .cert-portrait>small{position:relative;display:block;text-align:center;color:#b45309;font-weight:700;font-size:11px}
 @media(max-width:640px){.cert-portrait{padding:18px 16px 15px}.cert-portrait .sample-watermark{font-size:56px}.cert-module-list{font-size:9.5px}.cert-directors strong{font-size:8px}.cert-directors small{font-size:7.5px}.cert-mini-emblem{width:27px;height:27px;font-size:13px}}
+
+/* V8.9.19 footer copyright and Udyam details */
+.footer-copyright{margin:14px 0 10px;line-height:1.7;color:#fff}
+.footer-udyam{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;max-width:900px;margin:0 auto;padding:12px 16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:14px;color:#fff;font-size:14px;line-height:1.6}
+.footer-udyam strong{color:#fde68a}
+@media(max-width:640px){.footer-udyam{display:grid;gap:4px;font-size:13px}}

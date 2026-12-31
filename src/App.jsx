@@ -366,7 +366,7 @@ function LegalPage({ type }) {
         <h3>Content use</h3><p>Learning content is for viewing and listening inside Pro-NITTT for your personal exam preparation only. Downloading, copying, printing, recording, reselling or publicly redistributing Pro-NITTT content is not permitted.</p>
       </>)}
       <h3>Contact</h3><p>Email: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p>
-      <p><strong>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</strong></p>
+      <p><strong>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</strong><br />Udyam Registration Number: UDYAM-TS-084115720<br />Name of Enterprise: UNIQUEPROTECH</p>
       <p><a href="/">Back to Pro-NITTT Home</a></p>
     </div></main></div>)
 }
@@ -3709,7 +3709,7 @@ export default function App() {
         </div>
       </>)}
     </main>
-    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p>© 2026 Pro-NITTT · Enlightening Technical Teachers across India.</p></footer>
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><a href="/privacy">Privacy Policy</a> | <a href="/terms">Terms of Service</a><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.<br />Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div></footer>
     {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>}
     {installHelpModal}{authModal}{paymentModal}{feedbackModal}
   </div>)

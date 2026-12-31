@@ -2,7 +2,7 @@
 // Runs only on Vercel serverless. Secrets must stay in Vercel Environment Variables.
 
 export const CONTACT_EMAIL = 'pro.nittt8@gmail.com'
-export const SITE_URL = (process.env.SITE_URL || 'https://pro-nittt.vercel.app').replace(/\/$/, '')
+export const SITE_URL = (process.env.SITE_URL || 'https://pro-nittt.in').replace(/\/$/, '')
 
 export function supabaseConfig() {
   return {
