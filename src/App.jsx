@@ -11,6 +11,23 @@ const PRICES = {
   module: { mrp: 599, offer: 299 },
   all: { mrp: 3999, offer: 1999 }
 }
+const DEFAULT_ANNOUNCEMENT = { enabled: false, tag: '📢 ANNOUNCEMENT', title: '', message: '', points: '', buttonText: '', buttonUrl: '', color: 'linear-gradient(135deg,#312e81,#7c3aed 55%,#db2777)', expiresAt: '' }
+const DEFAULT_OFFER = { enabled: true, label: '50% LAUNCH OFFER', quizMrp: 20, quizPrice: 10, grandMrp: 99, grandPrice: 49, moduleMrp: 599, modulePrice: 299, allMrp: 3999, allPrice: 1999, couponEnabled: false, couponCode: '', couponPercent: 10, couponApplies: 'packs' }
+function announcementIsActive(a) {
+  return Boolean(a?.enabled && String(a.title || '').trim() && (!a.expiresAt || Date.now() <= new Date(a.expiresAt + 'T23:59:59+05:30').getTime()))
+}
+function buildLiveBanners(announcement, offer) {
+  const o = { ...DEFAULT_OFFER, ...(offer || {}) }
+  let list = BANNERS.map((b, i) => ({ ...b, icon: BANNER_ICONS[i] }))
+  if (!o.enabled) list = list.filter(b => !String(b.tag).includes('LAUNCH OFFER'))
+  else list = list.map(b => String(b.tag).includes('LAUNCH OFFER') ? { ...b, tag: '🔥 ' + o.label, title: 'Hurry Up! Module ' + money(o.modulePrice) + ' • All 8 Modules ' + money(o.allPrice), points: ['Regular price: One Module ' + money(o.moduleMrp) + ' • All 8 Modules ' + money(o.allMrp) + '.', o.label + ': One Module ' + money(o.modulePrice) + ' • All 8 Modules ' + money(o.allPrice) + '. You save up to ' + money(Math.max(0, o.allMrp - o.allPrice)) + '!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'] } : b)
+  if (announcementIsActive(announcement)) {
+    const a = { ...DEFAULT_ANNOUNCEMENT, ...announcement }
+    const points = [a.message, ...String(a.points || '').split('\n')].map(x => String(x || '').trim()).filter(Boolean)
+    list = [{ tag: a.tag || '📢 ANNOUNCEMENT', title: a.title, color: a.color || DEFAULT_ANNOUNCEMENT.color, points: points.length ? points : ['Open Pro-NITTT for the latest update.'], icon: '📢', announcement: true, link: a.buttonUrl ? { href: a.buttonUrl, label: a.buttonText || 'Open' } : null, cta: !a.buttonUrl }, ...list]
+  }
+  return list
+}
 
 const MODULES = [
   { id: 1, name: 'Orientation towards Technical Education & Curriculum Aspects', topics: ['Technical education system', 'Curriculum design', 'Outcome based education', 'NBA accreditation', 'Curriculum aspects', 'Industry relevance'] },
@@ -120,7 +137,8 @@ const SCHEDULE = [
   ['Sat, 13 Feb 2027', 'Shift 2 (2:00 PM - 4:00 PM)', 'Module 8', 'Institutional Management & Administrative Procedures']
 ]
 
-const BANNERS = [
+const ALL_BANNERS = [
+  { tag: '🌸 HAPPY NEW YEAR 2027 🌸', title: '🎉 Happy New Year 2027! 🎉', color: 'linear-gradient(135deg,#1e1b4b,#7c3aed 42%,#db2777 72%,#f59e0b)', points: ['Pro-NITTT wishes all Technical Teachers a happy, healthy and successful New Year 2027!', 'New year, new confidence: complete all 8 modules and face the February 2027 NITTT exams with full preparation.', 'Learn. Revise. Succeed. Start 2027 with MindMaps, Comics, Podcasts, Practice Quizzes and Grand Tests.'], cta: true, newYear: true },
   { tag: '🔥 LAUNCH OFFER • 50% OFF', title: 'Hurry Up! Module ₹299 • All 8 Modules ₹1,999', color: 'linear-gradient(135deg,#4c1d95,#7c3aed 55%,#db2777)', points: ['Regular price: One Module ₹599 • All 8 Modules ₹3,999.', 'Launch offer: One Module ₹299 • All 8 Modules ₹1,999. You save up to ₹2,000!', 'Lifetime validity, unlimited attempts and all current + future Grand Tests.'], cta: true },
   { tag: '📚 ORIGINAL SYLLABUS + PYQs', title: 'Material & Tests Prepared from Original NITTT Syllabus + PYQs', color: 'linear-gradient(135deg,#7c2d12,#ea580c 55%,#db2777)', points: ['Every MindMap, FlashCard, CheatSheet, Summary, PPT, Podcast and Comic follows the original AICTE NITTT syllabus, topic by topic.', 'Practice Quizzes and Grand Tests are prepared from the original syllabus and previous year questions (PYQs) pattern.', 'No random material. Study exactly what the exam asks, module by module, and practice like the real exam.'], cta: true },
   { tag: '🏅 SAMPLE CERTIFICATE BY NITTT', title: 'Your Name on the NITTT Certificate!', color: 'linear-gradient(135deg,#713f12,#ca8a04 55%,#db2777)', points: ['Clear each module and earn the Module Completion Certificate issued by NITTT.', 'Complete all 8 modules for the First Phase completion certificate.', 'Final training completion certificate is issued after successful completion of all three phases. Start today, finish with your certificate!'], cta: true, certificate: true },
@@ -138,7 +156,22 @@ const BANNERS = [
   { tag: 'LEARN ON THE GO', title: 'Learn Quickly and Easily, Freely and On the Go with Pro-NITTT', color: 'linear-gradient(135deg,#14532d,#16a34a)', points: ['Learn anytime, anywhere on your mobile.', 'Quick revision with FlashCards, MindMaps, CheatSheets and Summaries.', 'Practice on the go with 20Qs quizzes.', 'Perfect for busy Technical Teachers.'], cta: true }
 ]
 
-const BANNER_ICONS = ['👑', '📚', '🏅', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
+const ALL_BANNER_ICONS = ['🌸', '👑', '📚', '🏅', '🎓', '📝', '⏱️', '🪪', '🗓️', '🚀', '🏆', '🔥', '🎧', '💬', '⚡', '📱']
+const newYearActive = Date.now() <= new Date('2027-01-07T23:59:59+05:30').getTime()
+const BANNERS = newYearActive ? ALL_BANNERS : ALL_BANNERS.slice(1)
+const BANNER_ICONS = newYearActive ? ALL_BANNER_ICONS : ALL_BANNER_ICONS.slice(1)
+function NewYearFlowers() {
+  const flowers = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
+    id: i,
+    icon: ['🌸', '🌼', '🌺', '✨', '🎉'][i % 5],
+    left: (i * 37) % 100,
+    size: 16 + (i % 5) * 5,
+    duration: 9 + (i % 7) * 1.7,
+    delay: -(i % 14) * 1.35,
+    sway: 24 + (i % 6) * 9
+  })), [])
+  return <div className="new-year-flowers" aria-hidden="true">{flowers.map(f => <span key={f.id} style={{ left: f.left + '%', fontSize: f.size, animationDuration: f.duration + 's', animationDelay: f.delay + 's', '--sway': f.sway + 'px' }}>{f.icon}</span>)}</div>
+}
 const TAB_LABELS = { MindMap: '🌳 MindMap', FlashCards: '🃏 FlashCards', CheatSheets: '⚡ CheatSheets', Summary: '📘 Summary', PPTs: '🎞️ PPTs', Podcast: '🎧 Podcast', 'Summary Video': '🎬 Summary Video', Comics: '💬 Comics', 'Practice Quizzes': '📝 Practice Quizzes', 'Grand Test': '🏆 Grand Tests' }
 const MODULE_ICONS = ['🧭', '🌿', '💬', '🧑‍🏫', '💻', '📊', '💡', '🏛️']
 
@@ -269,9 +302,10 @@ function money(n) { return '₹' + Number(n || 0).toLocaleString('en-IN') }
 function formatTime(sec) { const t = Math.max(0, Math.floor(Number(sec) || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss }
 function quizAllowedSecondsFor(type) { return type === 'grand' ? 100 * 60 : 15 * 60 }
 function quizAllowedLabel(type) { return type === 'grand' ? '100 mins' : '15 mins' }
-function OfferPrice({ item, light = false }) {
-  const price = PRICES[item]
-  return <span className={'offer-price' + (light ? ' light' : '')}><s>{money(price.mrp)}</s><strong>{money(price.offer)}</strong><em>50% OFF</em></span>
+function OfferPrice({ item, price: givenPrice, light = false }) {
+  const price = givenPrice || PRICES[item]
+  const off = price.mrp > price.offer ? Math.round((price.mrp - price.offer) / price.mrp * 100) : 0
+  return <span className={'offer-price' + (light ? ' light' : '')}>{off > 0 && <s>{money(price.mrp)}</s>}<strong>{money(price.offer)}</strong>{off > 0 && <em>{off}% OFF</em>}</span>
 }
 function formatBytes(bytes) { const n = Number(bytes) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB' }
 const RESOURCE_LABELS = { questions: 'Quiz Questions CSV', resources: 'Resources Excel', podcast: '🎧 Podcast Audio', comics: '💬 Comic PDF' }
@@ -359,8 +393,8 @@ function setPageSeo({ title, description, path }) {
 
 function LegalPage({ type }) {
   const titles = { privacy: 'Privacy Policy', terms: 'Terms of Service', refund: 'Refund and Cancellation Policy', contact: 'Contact Us', grievance: 'Grievance Policy', about: 'About Us', pricing: 'Pricing', faq: 'Frequently Asked Questions' }
-  useEffect(() => { setPageSeo({ title: (titles[type] || 'Privacy Policy') + ' | Pro-NITTT', description: (titles[type] || 'Privacy Policy') + ' of Pro-NITTT, the NITTT 8 modules preparation platform for Technical Teachers with mock tests, previous papers practice and Grand Tests. Support: ' + CONTACT_EMAIL, path: '/' + type }) }, [type])
-  return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button></header>
+  useEffect(() => { setPageSeo({ title: (titles[type] || 'Privacy Policy') + ' | Pro-NITTT', description: (titles[type] || 'Privacy Policy') + ' of Pro-NITTT. Learn. Revise. Succeed. NITTT 8 modules preparation for Technical Teachers. Support: ' + CONTACT_EMAIL, path: '/' + type }) }, [type])
+  return (<div><header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span><small className="logo-tagline">LEARN. REVISE. SUCCEED.</small></button></header>
     <main className="wrap"><div className="card" style={{ maxWidth: 820, margin: '30px auto' }}>
       <h1>{titles[type] || 'Privacy Policy'}</h1>
       <p className="muted">Pro-NITTT - Last updated: 31 December 2026</p>
@@ -403,6 +437,7 @@ function LegalPage({ type }) {
         <h3>Enterprise details</h3><p>Pro-NITTT is operated by UNIQUEPROTECH.<br />Udyam Registration Number: UDYAM-TS-084115720<br />Website: <a href="https://pro-nittt.in">pro-nittt.in</a></p>
       </>)}
       {type === 'about' && (<>
+        <p className="about-tagline">LEARN. REVISE. SUCCEED.</p>
         <h3>Who we are</h3><p>Pro-NITTT is an independent learning platform created to help Technical Teachers prepare for all 8 AICTE NITTT modules in a simple, enjoyable and affordable way. Pro-NITTT is operated by UNIQUEPROTECH.</p>
         <h3>What we offer</h3><p>For every module, Pro-NITTT provides comic stories, MindMaps, FlashCards, Cheat Sheets, presentations, podcasts, summary videos, 20Qs Practice Quizzes with Instant Review explanations and 5+ Grand Tests of 100Qs each. Learners can track progress, accuracy and weak topics inside the app.</p>
         <h3>How our material is prepared</h3><p>Our learning material and tests are prepared using the original NITTT syllabus and previous year questions pattern, so that practice stays close to the real examination.</p>
@@ -451,7 +486,7 @@ export default function App() {
   if (window.location.pathname === '/pricing') return <LegalPage type="pricing" />
   if (window.location.pathname === '/faq') return <LegalPage type="faq" />
   const [isAdminRoute] = useState(() => window.location.pathname.replace(/\/$/, '') === '/admin' || window.location.hash === '#/admin')
-  useEffect(() => { if (window.location.pathname === '/') setPageSeo({ title: 'Pro-NITTT | NITTT 8 Modules Mock Tests & Previous Papers', description: 'Pro-NITTT offers NITTT 8 modules comic stories, Instant Review with explanations, MindMaps, FlashCards, podcasts, mock tests, previous papers practice, PYQ MCQs, 20Qs quizzes and 5+ Grand Tests per module.', path: '/' }) }, [])
+  useEffect(() => { if (window.location.pathname === '/') setPageSeo({ title: 'Pro-NITTT | NITTT 8 Modules Mock Tests & Previous Papers', description: 'Learn. Revise. Succeed. Pro-NITTT offers NITTT 8 modules comic stories, Instant Review, MindMaps, FlashCards, podcasts, mock tests, previous papers practice, 20Qs quizzes and 5+ Grand Tests per module.', path: '/' }) }, [])
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [profile, setProfile] = useState(null)
@@ -486,6 +521,7 @@ export default function App() {
   const [quizNow, setQuizNow] = useState(Date.now())
   const [reviewFilter, setReviewFilter] = useState('all')
   const [payment, setPayment] = useState(null)
+  const [couponInput, setCouponInput] = useState('')
   const [phonePeCopied, setPhonePeCopied] = useState(false)
   const [profileForm, setProfileForm] = useState({})
   const [isAdmin, setIsAdmin] = useState(false)
@@ -494,6 +530,36 @@ export default function App() {
   const [adminModule, setAdminModule] = useState(1)
   const [pending, setPending] = useState(null)
   const [adminProfiles, setAdminProfiles] = useState([])
+  const [memberSearch, setMemberSearch] = useState('')
+  const [activitySearch, setActivitySearch] = useState('')
+  const [activityActionFilter, setActivityActionFilter] = useState('all')
+  const [siteSettings, setSiteSettings] = useState({ announcement: DEFAULT_ANNOUNCEMENT, offer: DEFAULT_OFFER })
+  const [settingsError, setSettingsError] = useState('')
+  const [announcementForm, setAnnouncementForm] = useState(DEFAULT_ANNOUNCEMENT)
+  const [offerForm, setOfferForm] = useState(DEFAULT_OFFER)
+  const [settingsBusy, setSettingsBusy] = useState('')
+  const [bulkEmailForm, setBulkEmailForm] = useState({ audience: 'all', subject: '', message: '', ctaText: 'Open Pro-NITTT', ctaUrl: '' })
+  const [bulkEmailBusy, setBulkEmailBusy] = useState(false)
+  const [bulkEmailResult, setBulkEmailResult] = useState('')
+  const liveOffer = { ...DEFAULT_OFFER, ...(siteSettings.offer || {}) }
+  const livePrices = {
+    quiz: { mrp: Number(liveOffer.quizMrp) || PRICES.quiz.mrp, offer: liveOffer.enabled ? (Number(liveOffer.quizPrice) || PRICES.quiz.offer) : (Number(liveOffer.quizMrp) || PRICES.quiz.mrp) },
+    grand: { mrp: Number(liveOffer.grandMrp) || PRICES.grand.mrp, offer: liveOffer.enabled ? (Number(liveOffer.grandPrice) || PRICES.grand.offer) : (Number(liveOffer.grandMrp) || PRICES.grand.mrp) },
+    module: { mrp: Number(liveOffer.moduleMrp) || PRICES.module.mrp, offer: liveOffer.enabled ? (Number(liveOffer.modulePrice) || PRICES.module.offer) : (Number(liveOffer.moduleMrp) || PRICES.module.mrp) },
+    all: { mrp: Number(liveOffer.allMrp) || PRICES.all.mrp, offer: liveOffer.enabled ? (Number(liveOffer.allPrice) || PRICES.all.offer) : (Number(liveOffer.allMrp) || PRICES.all.mrp) }
+  }
+  const liveBanners = buildLiveBanners(siteSettings.announcement, siteSettings.offer)
+  const announcementActive = announcementIsActive(siteSettings.announcement)
+  function couponEligible(pay) {
+    if (!pay || !liveOffer.couponEnabled || !String(liveOffer.couponCode || '').trim()) return false
+    if (String(couponInput || '').trim().toUpperCase() !== String(liveOffer.couponCode).trim().toUpperCase()) return false
+    if (liveOffer.couponApplies === 'all') return true
+    if (liveOffer.couponApplies === 'module') return pay.type === 'module-pack'
+    if (liveOffer.couponApplies === 'allpack') return pay.type === 'all-pack'
+    return String(pay.type || '').includes('pack')
+  }
+  function paymentDiscount(pay) { return couponEligible(pay) ? Math.round(Number(pay.amount || 0) * Math.min(90, Math.max(0, Number(liveOffer.couponPercent) || 0)) / 100) : 0 }
+  function paymentPayable(pay) { return Math.max(1, Number(pay?.amount || 0) - paymentDiscount(pay)) }
   const [adminAttempts, setAdminAttempts] = useState([])
   const [adminProgress, setAdminProgress] = useState([])
   const [adminActivities, setAdminActivities] = useState([])
@@ -614,7 +680,7 @@ export default function App() {
 
   useEffect(() => save('pronittt_questions_v2', bank), [bank])
   useEffect(() => save('pronittt_resources_v2', resourcesData), [resourcesData])
-  useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % BANNERS.length), 7000); return () => clearInterval(t) }, [bannerIdx])
+  useEffect(() => { const t = setInterval(() => setBannerIdx(i => (i + 1) % liveBanners.length), 7000); return () => clearInterval(t) }, [bannerIdx, liveBanners.length])
   useEffect(() => {
     if (isAdminRoute) return
     document.body.classList.add('learner-protected')
@@ -679,9 +745,18 @@ export default function App() {
   }
 
   useEffect(() => { loadContent() }, [])
+  useEffect(() => { setCouponInput('') }, [payment?.key])
   async function loadContent() {
     if (!supabase) return
     try {
+      const settings = await supabase.from('pronittt_site_settings').select('*')
+      if (!settings.error) {
+        const next = { announcement: DEFAULT_ANNOUNCEMENT, offer: DEFAULT_OFFER }
+        ;(settings.data || []).forEach(row => { if (row.key === 'announcement') next.announcement = { ...DEFAULT_ANNOUNCEMENT, ...(row.value || {}) }; if (row.key === 'offer') next.offer = { ...DEFAULT_OFFER, ...(row.value || {}) } })
+        setSiteSettings(next); setAnnouncementForm(next.announcement); setOfferForm(next.offer); setSettingsError('')
+      } else {
+        setSettingsError('Announcement / Offer settings table is not ready. Run supabase-update-v8-9-26-admin-tools.sql in Supabase SQL Editor, then refresh Admin.')
+      }
       const q = await supabase.from('module_questions').select('*')
       if (!q.error) {
         const next = {}; const meta = {}
@@ -790,13 +865,52 @@ export default function App() {
     setPodcastDesc(current?.description || 'Listen to all important points of Module ' + adminModule + ' on the go.')
   }, [adminModule, podcasts[adminModule]?.updated_at])
   useEffect(() => { setVideoLink(summaryVideos[adminModule]?.youtube_url || '') }, [adminModule, summaryVideos[adminModule]?.updated_at])
+  async function saveSiteSetting(key, value, label) {
+    if (!supabase) return
+    setSettingsBusy(key); setError(''); setMessage('')
+    const { error: err } = await supabase.from('pronittt_site_settings').upsert({ key, value, updated_at: new Date().toISOString(), updated_by: user?.email || '' })
+    setSettingsBusy('')
+    if (err) { setError(label + ' save failed: ' + err.message + ' Run supabase-update-v8-9-26-admin-tools.sql in Supabase SQL Editor, then try again.'); return }
+    setSiteSettings(prev => ({ ...prev, [key]: value })); setSettingsError('')
+    setMessage('✅ ' + label + ' saved. Learner side updated immediately.')
+    logActivity('Admin ' + label, JSON.stringify(value).slice(0, 180))
+  }
+  function saveAnnouncement() {
+    const value = { ...announcementForm, title: String(announcementForm.title || '').trim(), tag: String(announcementForm.tag || '📢 ANNOUNCEMENT').trim() }
+    if (value.enabled && !value.title) { setError('Announcement title ivvu baby, title lekunda banner kanipinchadu.'); return }
+    saveSiteSetting('announcement', value, 'Announcement')
+  }
+  function saveOffer() {
+    const num = (v, fallback) => Math.max(0, Number(v) || fallback)
+    const value = { ...offerForm, label: String(offerForm.label || 'LAUNCH OFFER').trim().toUpperCase(), quizMrp: num(offerForm.quizMrp, 20), quizPrice: num(offerForm.quizPrice, 10), grandMrp: num(offerForm.grandMrp, 99), grandPrice: num(offerForm.grandPrice, 49), moduleMrp: num(offerForm.moduleMrp, 599), modulePrice: num(offerForm.modulePrice, 299), allMrp: num(offerForm.allMrp, 3999), allPrice: num(offerForm.allPrice, 1999), couponCode: String(offerForm.couponCode || '').trim().toUpperCase(), couponPercent: Math.min(90, Math.max(0, Number(offerForm.couponPercent) || 0)) }
+    if (value.couponEnabled && !value.couponCode) { setError('Coupon ON chesav, coupon code kuda ivvu baby.'); return }
+    setOfferForm(value)
+    saveSiteSetting('offer', value, 'Offer / Coupon')
+  }
+  async function sendBulkEmail(testOnly) {
+    if (!bulkEmailForm.subject.trim() || !bulkEmailForm.message.trim()) { setError('Bulk email ki Subject + Message rendu ivvu baby.'); return }
+    if (!testOnly && !window.confirm('Send this email to ' + bulkEmailForm.audience + ' users? Brevo daily limit kuda chusko baby.')) return
+    setBulkEmailBusy(true); setBulkEmailResult(''); setError('')
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      const res = await fetch('/api/bulk-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ ...bulkEmailForm, audience: testOnly ? 'test' : bulkEmailForm.audience, campaignId: Date.now() }) })
+      const out = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(out.error || ('Email API error ' + res.status))
+      setBulkEmailResult('✅ Sent: ' + out.sent + ' • Failed: ' + out.failed + ' • Skipped (unsubscribed/no email): ' + out.skipped + ' • Total selected: ' + out.total + (out.capped ? ' • Note: one send max ' + out.capped + ' emails, migilina vallaki malli send cheyyi.' : ''))
+      logActivity('Admin bulk email', bulkEmailForm.subject + ' • audience ' + (testOnly ? 'test' : bulkEmailForm.audience) + ' • sent ' + out.sent)
+    } catch (err) {
+      setError('Bulk email failed: ' + err.message)
+    }
+    setBulkEmailBusy(false)
+  }
   async function loadAdminData() {
     if (!supabase) return
     try {
       const p = await supabase.from('profiles').select('*').order('created_at', { ascending: false }); if (p.data) setAdminProfiles(p.data)
       const a = await supabase.from('attempts').select('*').order('created_at', { ascending: false }); if (a.data) setAdminAttempts(a.data)
       const pr = await supabase.from('user_progress').select('*'); if (pr.data) setAdminProgress(pr.data)
-      const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(200); if (ac.data) setAdminActivities(ac.data)
+      const ac = await supabase.from('activities').select('*').order('created_at', { ascending: false }).limit(500); if (ac.data) setAdminActivities(ac.data)
       const un = await supabase.from('unlocks').select('*').order('created_at', { ascending: false }); if (un.data) setAdminUnlocks(un.data)
       const pay = await supabase.from('payments').select('*').order('created_at', { ascending: false }); if (pay.data) setAdminPayments(pay.data)
       const fb = await supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(1000)
@@ -1449,22 +1563,22 @@ export default function App() {
     const key = mod.id + '-quiz' + quizNo
     if (brokenQuestionCount(questionSetFor(mod.id, resolvedSetNo)?.questions)) { setError('This test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (quizNo === 1 || unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'quiz', quizNo, resolvedSetNo)
-    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: PRICES.quiz.offer, mrp: PRICES.quiz.mrp, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
+    else setPayment({ moduleId: mod.id, type: 'quiz', quizNo, setNo: resolvedSetNo, amount: livePrices.quiz.offer, mrp: livePrices.quiz.mrp, key, title: 'Module ' + mod.id + ' - Practice Quiz ' + quizNo + ' (Grand Test ' + resolvedSetNo + ', 20Qs)' })
   }
   function requestGrand(mod, setNo = 1) {
     const key = grandUnlockKey(mod.id, setNo)
     if (brokenQuestionCount(questionSetFor(mod.id, setNo)?.questions)) { setError('This Grand Test is being updated. The question file needs to be re-uploaded by admin. Please try again after the update.'); setMessage(''); window.scrollTo(0, 0); return }
     if (unlocks[key] || hasPack(mod.id)) startQuiz(mod.id, 'grand', setNo, setNo)
-    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: PRICES.grand.offer, mrp: PRICES.grand.mrp, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
+    else setPayment({ moduleId: mod.id, type: 'grand', quizNo: setNo, setNo, amount: livePrices.grand.offer, mrp: livePrices.grand.mrp, key, title: 'Module ' + mod.id + ' - Grand Test ' + setNo + ' (100Qs)' })
   }
   function requestPack(moduleId) {
     if (!member) { setAuthOpen(true); return }
     if (moduleId) {
       if (hasPack(moduleId)) { setMessage('Module ' + moduleId + ' lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: PRICES.module.offer, mrp: PRICES.module.mrp, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - All Grand Tests, Unlimited Attempts' })
+      setPayment({ moduleId, type: 'module-pack', quizNo: 0, amount: livePrices.module.offer, mrp: livePrices.module.mrp, key: 'module-' + moduleId + '-pack', title: 'Module ' + moduleId + ' Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     } else {
       if (unlocks['all-modules-pack']) { setMessage('All 8 Modules lifetime pack is already active. Unlimited attempts are open!'); return }
-      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: PRICES.all.offer, mrp: PRICES.all.mrp, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - All Grand Tests, Unlimited Attempts' })
+      setPayment({ moduleId: 0, type: 'all-pack', quizNo: 0, amount: livePrices.all.offer, mrp: livePrices.all.mrp, key: 'all-modules-pack', title: 'All 8 Modules Lifetime Pack - All Grand Tests, Unlimited Attempts' })
     }
   }
   function startWeakPractice(moduleId, topic) {
@@ -1484,8 +1598,8 @@ export default function App() {
     if (!payment || !user) return
     const next = { ...unlocks, [payment.key]: true }; setUnlocks(next); cacheUser({ unlocks: next })
     try { supabase.from('unlocks').upsert({ user_id: user.id, unlock_key: payment.key }).then(() => {}, () => {}) } catch {}
-    try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: payment.amount, title: payment.title, status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
-    logActivity('Unlocked', payment.title)
+    try { supabase.from('payments').insert({ user_id: user.id, email: user.email, plan_key: payment.key, module_id: payment.moduleId || null, amount: paymentPayable(payment), title: payment.title + (paymentDiscount(payment) ? ' (Coupon ' + couponInput.trim().toUpperCase() + ')' : ''), status: 'claimed_paid' }).then(() => {}, () => {}) } catch {}
+    logActivity('Unlocked', payment.title + ' • Rs.' + paymentPayable(payment) + (paymentDiscount(payment) ? ' • Coupon ' + couponInput.trim().toUpperCase() : ''))
     if (payment.type === 'module-pack' || payment.type === 'all-pack') {
       sendEmailEvent('pack-activated', { key: payment.key, title: payment.title, amount: payment.amount, mrp: payment.mrp })
     }
@@ -2548,8 +2662,8 @@ export default function App() {
     setPending(null); setPendingMismatchConfirm(false); setError('')
   }
 
-  const banner = BANNERS[bannerIdx]
-  function goBanner(dir) { setBannerIdx(i => (i + dir + BANNERS.length) % BANNERS.length) }
+  const banner = liveBanners[bannerIdx % liveBanners.length]
+  function goBanner(dir) { setBannerIdx(i => (i + dir + liveBanners.length) % liveBanners.length) }
   function bannerSwipeStart(e) {
     if (e.target.closest('button, a, .table-scroll')) { bannerSwipeRef.current = null; return }
     const t = e.touches ? e.touches[0] : e
@@ -2757,33 +2871,33 @@ export default function App() {
       </>) : <div className="leader-empty"><span>🌟</span><div><strong>Leaderboard is warming up!</strong><p>Start the free quiz, practice a Grand Test and become the first Top Learner.</p></div>{!member && <button className="btn primary" onClick={() => setAuthOpen(true)}>Start Free</button>}</div>}
     </section>
   )
-  const launchOfferStrip = (!member || !unlocks['all-modules-pack']) && (
+  const launchOfferStrip = liveOffer.enabled && (!member || !unlocks['all-modules-pack']) && (
     <section className="pack-offer launch-offer-main">
       <div>
-        <strong>🔥 50% LAUNCH OFFER • Hurry Up!</strong>
-        <span>One Module <s>₹599</s> <b>₹299</b> • All 8 Modules <s>₹3,999</s> <b>₹1,999</b> • Save up to ₹2,000</span>
+        <strong>🔥 {liveOffer.label} • Hurry Up!</strong>
+        <span>One Module <s>{money(livePrices.module.mrp)}</s> <b>{money(livePrices.module.offer)}</b> • All 8 Modules <s>{money(livePrices.all.mrp)}</s> <b>{money(livePrices.all.offer)}</b> • Save up to {money(Math.max(0, livePrices.all.mrp - livePrices.all.offer))}</span>
         <span>Lifetime validity • Unlimited attempts • All current + future Grand Tests</span>
       </div>
       <div className="row">
-        <button className="btn primary" onClick={() => member ? requestPack(focusModule.id) : setAuthOpen(true)}>Module Pack ₹299</button>
-        <button className="btn indigo" onClick={() => member ? requestPack(0) : setAuthOpen(true)}>All 8 Modules ₹1,999</button>
+        <button className="btn primary" onClick={() => member ? requestPack(focusModule.id) : setAuthOpen(true)}>Module Pack {money(livePrices.module.offer)}</button>
+        <button className="btn indigo" onClick={() => member ? requestPack(0) : setAuthOpen(true)}>All 8 Modules {money(livePrices.all.offer)}</button>
       </div>
     </section>
   )
   const pricingSection = (
     <section className="pricing-section">
-      <h2 className="section-title">🔥 50% Launch Offer • Lifetime Subscription</h2>
-      <p className="muted">Hurry Up! One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.</p>
+      <h2 className="section-title">🔥 {liveOffer.enabled ? liveOffer.label : 'Lifetime Subscription'} • Lifetime Subscription</h2>
+      <p className="muted">Hurry Up! One payment. Lifetime validity. Unlimited attempts to Practice Quizzes and Grand Tests.{liveOffer.couponEnabled && liveOffer.couponCode ? ' 🎟️ Coupon available: ' + liveOffer.couponPercent + '% extra off with code ' + liveOffer.couponCode : ''}</p>
       <div className="offer-strip">
-        <div><span>📝 Practice Quiz</span><OfferPrice item="quiz" /><small>You save ₹10</small></div>
-        <div><span>🏆 Grand Test</span><OfferPrice item="grand" /><small>You save ₹50</small></div>
-        <div><span>⭐ Module Pack</span><OfferPrice item="module" /><small>You save ₹300</small></div>
-        <div><span>👑 All 8 Modules</span><OfferPrice item="all" /><small>You save ₹2,000</small></div>
+        <div><span>📝 Practice Quiz</span><OfferPrice item="quiz" price={livePrices.quiz} /><small>You save {money(Math.max(0, livePrices.quiz.mrp - livePrices.quiz.offer))}</small></div>
+        <div><span>🏆 Grand Test</span><OfferPrice item="grand" price={livePrices.grand} /><small>You save {money(Math.max(0, livePrices.grand.mrp - livePrices.grand.offer))}</small></div>
+        <div><span>⭐ Module Pack</span><OfferPrice item="module" price={livePrices.module} /><small>You save {money(Math.max(0, livePrices.module.mrp - livePrices.module.offer))}</small></div>
+        <div><span>👑 All 8 Modules</span><OfferPrice item="all" price={livePrices.all} /><small>You save {money(Math.max(0, livePrices.all.mrp - livePrices.all.offer))}</small></div>
       </div>
       <div className="pricing-grid">
         <div className="price-card color-2"><span>🌱 FREE START</span><h3>₹0</h3><ul><li>Practice Quiz 1 free in every module</li><li>MindMaps, FlashCards and CheatSheets</li><li>Summaries and PPT slideshows</li><li>Weak-topic identification</li><li>Podcast free preview</li><li>Comic Part 1 free in every module</li><li>Instant Review with explanations in Practice Quizzes</li></ul><button className="btn indigo" onClick={() => member ? setView('dashboard') : setAuthOpen(true)}>{member ? 'Continue Learning' : 'Start Free with Google'}</button></div>
-        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK • 50% OFF</span><h3><OfferPrice item="module" /></h3><p className="save-line">🔥 Launch Offer: You save ₹300</p><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>All Comic Parts in the module</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
-        <div className="price-card best color-7"><span>👑 BEST VALUE • 50% OFF</span><h3><OfferPrice item="all" /></h3><p className="save-line">🔥 Launch Offer: You save ₹2,000</p><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
+        <div className="price-card featured color-5"><span>⭐ SINGLE MODULE PACK{liveOffer.enabled ? ' • ' + liveOffer.label : ''}</span><h3><OfferPrice item="module" price={livePrices.module} /></h3><p className="save-line">🔥 {liveOffer.label}: You save {money(Math.max(0, livePrices.module.mrp - livePrices.module.offer))}</p><label>Select Module</label><select value={packModule} onChange={e => setPackModule(Number(e.target.value))}>{MODULES.map(m => <option key={m.id} value={m.id}>Module {m.id} - {m.name}</option>)}</select><ul><li>All Practice Quizzes unlocked (5 per Grand Test set)</li><li>All current + future 5+ Grand Tests unlocked</li><li>Unlimited attempts</li><li>Full module podcast</li><li>All Comic Parts in the module</li><li>Lifetime validity</li></ul><button className="btn primary" onClick={() => requestPack(packModule)}>{member && hasPack(packModule) ? '✅ Pack Active' : 'Unlock Module ' + packModule + ' Pack'}</button></div>
+        <div className="price-card best color-7"><span>👑 BEST VALUE{liveOffer.enabled ? ' • ' + liveOffer.label : ''}</span><h3><OfferPrice item="all" price={livePrices.all} /></h3><p className="save-line">🔥 {liveOffer.label}: You save {money(Math.max(0, livePrices.all.mrp - livePrices.all.offer))}</p><p><strong>All 8 Modules Pack</strong></p><ul><li>All modules, quizzes and all current + future Grand Tests</li><li>Unlimited attempts in every module</li><li>All module podcasts</li><li>Weak-topic practice again and again</li><li>Lifetime validity</li></ul><button className="btn indigo" onClick={() => requestPack(0)}>{member && unlocks['all-modules-pack'] ? '✅ All Modules Active' : 'Unlock All 8 Modules'}</button></div>
       </div>
     </section>
   )
@@ -2830,15 +2944,16 @@ export default function App() {
       <h2>{payment.type.includes('pack') ? '👑 Lifetime Pack' : 'Unlock ' + (payment.type === 'grand' ? 'Grand Test ' + (payment.setNo || payment.quizNo || 1) : 'Practice Quiz ' + payment.quizNo)}</h2>
       <p className="muted">{payment.title}</p>
       <div className="payment-offer">
-        <span>🔥 50% LAUNCH OFFER</span>
-        <div><s>Rs.{Number(payment.mrp || payment.amount).toLocaleString('en-IN')}/-</s><strong>Rs.{Number(payment.amount).toLocaleString('en-IN')}/-</strong></div>
-        <small>You save Rs.{Math.max(0, Number(payment.mrp || payment.amount) - Number(payment.amount)).toLocaleString('en-IN')}/-</small>
+        <span>🔥 {liveOffer.enabled ? liveOffer.label : 'PRO-NITTT PACK'}</span>
+        <div><s>Rs.{Number(payment.mrp || payment.amount).toLocaleString('en-IN')}/-</s><strong>Rs.{paymentPayable(payment).toLocaleString('en-IN')}/-</strong></div>
+        <small>You save Rs.{Math.max(0, Number(payment.mrp || payment.amount) - paymentPayable(payment)).toLocaleString('en-IN')}/-{paymentDiscount(payment) ? ' (includes coupon discount Rs.' + paymentDiscount(payment).toLocaleString('en-IN') + ')' : ''}</small>
       </div>
       {payment.type.includes('pack') && <div className="success">Lifetime validity • Unlimited quiz attempts • No extra payment for re-attempts</div>}
+      {liveOffer.couponEnabled && liveOffer.couponCode && <div className="coupon-box"><label>🎟️ Have a coupon code?</label><input value={couponInput} onChange={e => setCouponInput(e.target.value.toUpperCase())} placeholder="Enter coupon code" />{couponInput.trim() && (paymentDiscount(payment) ? <p className="success">✅ Coupon applied: {liveOffer.couponPercent}% off, you pay Rs.{paymentPayable(payment).toLocaleString('en-IN')}/- only</p> : <p className="muted">Coupon not valid for this plan.</p>)}</div>}
       <p className="muted">Pay using any UPI app to:</p><p data-allow-copy style={{ fontWeight: 900, fontSize: 18 }}>{UPI_ID}</p>
-      <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + payment.amount + '&cu=INR'}>Pay with UPI App</a>
+      <a className="btn indigo" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16 }} href={'upi://pay?pa=' + UPI_ID + '&pn=Pro-NITTT&am=' + paymentPayable(payment) + '&cu=INR'}>Pay with UPI App</a>
       <button className="btn primary" style={{ width: '100%', marginTop: 12 }} onClick={unlockPayment}>{payment.type.includes('pack') ? 'I Have Paid - Activate Lifetime Pack' : 'I Have Paid - Unlock & Start'}</button>
-      <button className="btn feedback-payment-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { const p = payment; setPayment(null); openFeedback({ category: 'Payment Error', moduleId: p.moduleId || '', subject: 'Payment issue - ' + p.title, message: 'Payment plan: ' + p.title + '\nAmount: Rs.' + p.amount + '/-\nUPI transaction / UTR details: \nIssue details: ', context: 'Payment modal - ' + p.title }) }}>💳 Payment Issue? Give Feedback</button>
+      <button className="btn feedback-payment-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { const p = payment; setPayment(null); openFeedback({ category: 'Payment Error', moduleId: p.moduleId || '', subject: 'Payment issue - ' + p.title, message: 'Payment plan: ' + p.title + '\nAmount: Rs.' + paymentPayable(p) + '/-' + (paymentDiscount(p) ? '\nCoupon: ' + couponInput.trim().toUpperCase() : '') + '\nUPI transaction / UTR details: \nIssue details: ', context: 'Payment modal - ' + p.title }) }}>💳 Payment Issue? Give Feedback</button>
       <button className="btn" style={{ width: '100%', marginTop: 10 }} onClick={() => setPayment(null)}>Cancel</button>
     </div></div>
   )
@@ -3171,6 +3286,157 @@ export default function App() {
       </div>
     ) : null
 
+    const contentHealthRows = MODULES.map(mod => {
+      const counts = resourceCounts(resourcesData[mod.id])
+      const sets = activeQuestionSets(mod.id)
+      const questions = sets.reduce((sum, set) => sum + (set.questions?.length || 0), 0)
+      const brokenSets = sets.filter(set => brokenQuestionCount(set.questions) > 0)
+      const comicParts = sortComicParts(comics[mod.id] || [])
+      const missing = []
+      if (!counts.FlashCards) missing.push('FlashCards')
+      if (!counts.Slides) missing.push('PPT Slides')
+      if (!counts.Summary) missing.push('Summary')
+      if (!counts.CheatSheet) missing.push('CheatSheet')
+      if (!counts.MindMap) missing.push('MindMap')
+      if (sets.length < 5) missing.push((5 - sets.length) + ' more Grand Test(s)')
+      if (brokenSets.length) missing.push(brokenSets.length + ' Error GT(s)')
+      if (!comicParts.length) missing.push('Comics')
+      if (!podcasts[mod.id]) missing.push('Podcast')
+      if (!summaryVideos[mod.id]) missing.push('Summary Video')
+      return { mod, counts, sets, questions, brokenSets, comicParts, missing }
+    })
+    const contentReadyModules = contentHealthRows.filter(row => !row.missing.length).length
+    const contentMissingTotal = contentHealthRows.reduce((sum, row) => sum + row.missing.length, 0)
+    const contentHealthSection = (<>
+      <div className="history-hero content-health-hero">
+        <div><span className="banner-tag">ADMIN CONTENT CHECK</span><h2>🩺 Content Health - All 8 Modules</h2><p>One table to see what is ready and what is missing in every module: Resources, Grand Tests, Comics, Podcast and Summary Video.</p></div>
+        <button className="btn indigo" onClick={async () => { await loadContent(); setMessage('Content Health refreshed.') }}>↻ Refresh Content</button>
+      </div>
+      <div className="grid history-stats">
+        <div className="card stat-card stat-2"><span>✅</span><h3>Modules Ready</h3><p>{contentReadyModules} / 8</p><small>All content types available</small></div>
+        <div className="card stat-card stat-1"><span>🏆</span><h3>Total Grand Tests</h3><p>{totalGrandSets}</p><small>Target: 5+ in every module</small></div>
+        <div className="card stat-card stat-4"><span>⚠️</span><h3>Error Grand Tests</h3><p>{brokenGrandSets.length}</p><small>{brokenQuestionTotal} broken question(s)</small></div>
+        <div className="card stat-card stat-3"><span>🧩</span><h3>Missing Items</h3><p>{contentMissingTotal}</p><small>Across all 8 modules</small></div>
+      </div>
+      <div className="card"><div className="table-scroll"><table>
+        <thead><tr><th>Module</th><th>Resources Excel</th><th>Grand Tests</th><th>Comics</th><th>Podcast</th><th>Summary Video</th><th>Status / Missing</th><th>Action</th></tr></thead>
+        <tbody>{contentHealthRows.map(row => <tr key={row.mod.id}>
+          <td><strong>Module {row.mod.id}</strong><br /><small>{row.mod.name}</small></td>
+          <td><small>FlashCards {row.counts.FlashCards} • Slides {row.counts.Slides}<br />Summary {row.counts.Summary} • CheatSheet {row.counts.CheatSheet}<br />MindMap {row.counts.MindMap}</small></td>
+          <td><strong>{row.sets.length} / 5+</strong><br /><small>{row.questions} questions{row.brokenSets.length ? ' • ' + row.brokenSets.length + ' Error GT' : ''}</small></td>
+          <td>{row.comicParts.length ? '✅ ' + row.comicParts.length + ' Part(s)' : '❌ Missing'}</td>
+          <td>{podcasts[row.mod.id] ? '✅ Ready' : '❌ Missing'}</td>
+          <td>{summaryVideos[row.mod.id] ? '✅ Ready' : '❌ Missing'}</td>
+          <td>{row.missing.length ? <span className="health-pill health-warn">⚠️ {row.missing.join(', ')}</span> : <span className="health-pill health-ok">✅ Ready</span>}</td>
+          <td><button className="btn indigo small-btn" onClick={() => { setAdminModule(row.mod.id); setAdminTab('Upload Content') }}>Open Upload</button></td>
+        </tr>)}</tbody>
+      </table></div>
+      <p className="muted">Tip: Open Upload directly opens that module in Upload Content, so missing items can be added without searching.</p></div>
+    </>)
+
+
+    const paidUserIds = new Set(adminUnlocks.map(u => u.user_id))
+    const bulkCounts = { all: adminProfiles.filter(x => x.email).length, paid: adminProfiles.filter(x => x.email && paidUserIds.has(x.id)).length, free: adminProfiles.filter(x => x.email && !paidUserIds.has(x.id)).length }
+    const announcementSection = (<>
+      {settingsError && <div className="error">{settingsError}</div>}
+      <div className="card">
+        <h3>📢 Announcement Manager</h3>
+        <p className="muted">Ikkada save cheste learner home lo first banner ga + scrolling strip lo kanipistundi. Exam date, new Grand Test, offer, maintenance - edaina update ki use cheyyi.</p>
+        <label className="check-row"><input type="checkbox" checked={Boolean(announcementForm.enabled)} onChange={e => setAnnouncementForm({ ...announcementForm, enabled: e.target.checked })} /> Announcement ON (learner side chupinchu)</label>
+        <div className="admin-form-grid">
+          <div><label>Tag</label><input value={announcementForm.tag || ''} onChange={e => setAnnouncementForm({ ...announcementForm, tag: e.target.value })} placeholder="📢 ANNOUNCEMENT" /></div>
+          <div><label>Expiry Date (optional)</label><input type="date" value={announcementForm.expiresAt || ''} onChange={e => setAnnouncementForm({ ...announcementForm, expiresAt: e.target.value })} /></div>
+        </div>
+        <label>Title *</label>
+        <input value={announcementForm.title || ''} onChange={e => setAnnouncementForm({ ...announcementForm, title: e.target.value })} placeholder="Example: Module 2 Grand Test 6 Added!" />
+        <label>Message</label>
+        <textarea rows={3} value={announcementForm.message || ''} onChange={e => setAnnouncementForm({ ...announcementForm, message: e.target.value })} placeholder="Banner lo first point ga kanipinche message" />
+        <label>Extra Points (one point per line)</label>
+        <textarea rows={3} value={announcementForm.points || ''} onChange={e => setAnnouncementForm({ ...announcementForm, points: e.target.value })} placeholder={'100 new questions\nPYQ pattern based'} />
+        <div className="admin-form-grid">
+          <div><label>Button Text (optional)</label><input value={announcementForm.buttonText || ''} onChange={e => setAnnouncementForm({ ...announcementForm, buttonText: e.target.value })} placeholder="Open Now" /></div>
+          <div><label>Button Link (optional)</label><input value={announcementForm.buttonUrl || ''} onChange={e => setAnnouncementForm({ ...announcementForm, buttonUrl: e.target.value })} placeholder="https://pro-nittt.in/" /></div>
+          <div><label>Banner Colour</label><select value={announcementForm.color || DEFAULT_ANNOUNCEMENT.color} onChange={e => setAnnouncementForm({ ...announcementForm, color: e.target.value })}>
+            <option value="linear-gradient(135deg,#312e81,#7c3aed 55%,#db2777)">Purple Pink</option>
+            <option value="linear-gradient(135deg,#7c2d12,#ea580c 55%,#db2777)">Orange Pink</option>
+            <option value="linear-gradient(135deg,#064e3b,#059669 55%,#0ea5e9)">Green Blue</option>
+            <option value="linear-gradient(135deg,#7f1d1d,#dc2626 55%,#f59e0b)">Red Gold</option>
+            <option value="linear-gradient(135deg,#0f172a,#1d4ed8 55%,#06b6d4)">Navy Blue</option>
+          </select></div>
+        </div>
+        <div className="announcement-preview" style={{ background: announcementForm.color || DEFAULT_ANNOUNCEMENT.color }}>
+          <span>{announcementForm.tag || '📢 ANNOUNCEMENT'}</span>
+          <strong>{announcementForm.title || 'Announcement Title Preview'}</strong>
+          <small>{announcementForm.message || 'Message preview ikkada kanipistundi.'}</small>
+        </div>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="btn primary" disabled={settingsBusy === 'announcement'} onClick={saveAnnouncement}>{settingsBusy === 'announcement' ? 'Saving...' : '💾 Save Announcement'}</button>
+          <button className="btn" onClick={() => { const off = { ...announcementForm, enabled: false }; setAnnouncementForm(off); saveSiteSetting('announcement', off, 'Announcement OFF') }}>Turn OFF</button>
+        </div>
+        <p className="muted">Status ippudu: {announcementActive ? '🟢 LIVE - ' + siteSettings.announcement.title : '⚪ OFF / expired'}</p>
+      </div>
+    </>)
+    const offerSection = (<>
+      {settingsError && <div className="error">{settingsError}</div>}
+      <div className="card">
+        <h3>🎟️ Offer / Coupon Control</h3>
+        <p className="muted">Prices ikkada marchite pricing page, banner, scrolling strip, payment modal anni chotla automatic ga marutayi. Offer OFF cheste MRP prices ye charge avutayi.</p>
+        <label className="check-row"><input type="checkbox" checked={Boolean(offerForm.enabled)} onChange={e => setOfferForm({ ...offerForm, enabled: e.target.checked })} /> Offer ON</label>
+        <label>Offer Label</label>
+        <input value={offerForm.label || ''} onChange={e => setOfferForm({ ...offerForm, label: e.target.value })} placeholder="50% LAUNCH OFFER" />
+        <div className="admin-form-grid">
+          <div><label>Practice Quiz MRP ₹</label><input type="number" value={offerForm.quizMrp} onChange={e => setOfferForm({ ...offerForm, quizMrp: e.target.value })} /></div>
+          <div><label>Practice Quiz Offer ₹</label><input type="number" value={offerForm.quizPrice} onChange={e => setOfferForm({ ...offerForm, quizPrice: e.target.value })} /></div>
+          <div><label>Grand Test MRP ₹</label><input type="number" value={offerForm.grandMrp} onChange={e => setOfferForm({ ...offerForm, grandMrp: e.target.value })} /></div>
+          <div><label>Grand Test Offer ₹</label><input type="number" value={offerForm.grandPrice} onChange={e => setOfferForm({ ...offerForm, grandPrice: e.target.value })} /></div>
+          <div><label>Module Pack MRP ₹</label><input type="number" value={offerForm.moduleMrp} onChange={e => setOfferForm({ ...offerForm, moduleMrp: e.target.value })} /></div>
+          <div><label>Module Pack Offer ₹</label><input type="number" value={offerForm.modulePrice} onChange={e => setOfferForm({ ...offerForm, modulePrice: e.target.value })} /></div>
+          <div><label>All 8 Modules MRP ₹</label><input type="number" value={offerForm.allMrp} onChange={e => setOfferForm({ ...offerForm, allMrp: e.target.value })} /></div>
+          <div><label>All 8 Modules Offer ₹</label><input type="number" value={offerForm.allPrice} onChange={e => setOfferForm({ ...offerForm, allPrice: e.target.value })} /></div>
+        </div>
+        <h4 style={{ marginTop: 20 }}>🎟️ Coupon</h4>
+        <label className="check-row"><input type="checkbox" checked={Boolean(offerForm.couponEnabled)} onChange={e => setOfferForm({ ...offerForm, couponEnabled: e.target.checked })} /> Coupon ON (payment modal lo code adugutundi, pricing page lo code kanipistundi)</label>
+        <div className="admin-form-grid">
+          <div><label>Coupon Code</label><input value={offerForm.couponCode || ''} onChange={e => setOfferForm({ ...offerForm, couponCode: e.target.value.toUpperCase() })} placeholder="Example: NITTT10" /></div>
+          <div><label>Extra Discount %</label><input type="number" min="0" max="90" value={offerForm.couponPercent} onChange={e => setOfferForm({ ...offerForm, couponPercent: e.target.value })} /></div>
+          <div><label>Coupon Applies To</label><select value={offerForm.couponApplies || 'packs'} onChange={e => setOfferForm({ ...offerForm, couponApplies: e.target.value })}>
+            <option value="packs">Module Pack + All 8 Modules</option>
+            <option value="module">Module Pack only</option>
+            <option value="allpack">All 8 Modules only</option>
+            <option value="all">Everything (Quiz + Grand + Packs)</option>
+          </select></div>
+        </div>
+        <p className="muted">Example: Module Pack ₹{offerForm.modulePrice} ki {offerForm.couponPercent}% coupon vaste learner ₹{Math.max(1, Number(offerForm.modulePrice || 0) - Math.round(Number(offerForm.modulePrice || 0) * Number(offerForm.couponPercent || 0) / 100))} pay chestadu. Payment record lo coupon code kuda save avutundi.</p>
+        <button className="btn primary" disabled={settingsBusy === 'offer'} onClick={saveOffer}>{settingsBusy === 'offer' ? 'Saving...' : '💾 Save Offer / Coupon'}</button>
+      </div>
+    </>)
+    const bulkEmailSection = (<>
+      <div className="card">
+        <h3>📧 Bulk Email to Users</h3>
+        <p className="muted">Update unte users ki email pampu: new Grand Test, offer, exam reminder. Brevo nundi veltundi. Unsubscribe chesina vallaki velladu. Oka send ki max 150 emails (Brevo free daily limit ~300).</p>
+        <label>Audience</label>
+        <select value={bulkEmailForm.audience} onChange={e => setBulkEmailForm({ ...bulkEmailForm, audience: e.target.value })}>
+          <option value="all">All Users ({bulkCounts.all})</option>
+          <option value="free">Free Users only - pack leni vallu ({bulkCounts.free})</option>
+          <option value="paid">Paid Users only - unlock chesina vallu ({bulkCounts.paid})</option>
+        </select>
+        <label>Subject *</label>
+        <input value={bulkEmailForm.subject} onChange={e => setBulkEmailForm({ ...bulkEmailForm, subject: e.target.value })} placeholder="Example: 🔥 New Grand Tests Added in All Modules!" />
+        <label>Message * (blank line = new paragraph)</label>
+        <textarea rows={7} value={bulkEmailForm.message} onChange={e => setBulkEmailForm({ ...bulkEmailForm, message: e.target.value })} placeholder={'Dear Teacher,\n\nPro-NITTT lo kotta update vachindi...'} />
+        <div className="admin-form-grid">
+          <div><label>Button Text</label><input value={bulkEmailForm.ctaText} onChange={e => setBulkEmailForm({ ...bulkEmailForm, ctaText: e.target.value })} /></div>
+          <div><label>Button Link (blank = home page)</label><input value={bulkEmailForm.ctaUrl} onChange={e => setBulkEmailForm({ ...bulkEmailForm, ctaUrl: e.target.value })} placeholder="https://pro-nittt.in/" /></div>
+        </div>
+        {bulkEmailResult && <div className="success">{bulkEmailResult}</div>}
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="btn indigo" disabled={bulkEmailBusy} onClick={() => sendBulkEmail(true)}>{bulkEmailBusy ? 'Sending...' : '🧪 Send Test to Me'}</button>
+          <button className="btn primary" disabled={bulkEmailBusy} onClick={() => sendBulkEmail(false)}>{bulkEmailBusy ? 'Sending... wait cheyyi' : '📧 Send to ' + (bulkEmailForm.audience === 'all' ? bulkCounts.all : bulkEmailForm.audience === 'paid' ? bulkCounts.paid : bulkCounts.free) + ' Users'}</button>
+        </div>
+        <p className="muted">Mundu test email neeku pampinchi chusko baby, tarvate bulk send cheyyi.</p>
+      </div>
+    </>)
+
     return (<div>{musicButton}
       <header className="header"><button className="logo" onClick={() => { window.location.href = '/' }}><strong>Pro-NITTT</strong><span>ADMIN PANEL</span></button>
         {user && <div className="header-actions"><span>{user.email}</span><button className="btn ghost" onClick={logout}>Logout</button></div>}
@@ -3192,9 +3458,13 @@ export default function App() {
           <h1>Admin Panel</h1>
           {message && <div className="success">{message}</div>}
           {error && <div className="error">{error}</div>}
-          <div className="tabs">{['Statistics', 'Upload Content', 'Upload History', 'Feedback', 'Unlock Access', 'Members', 'Activities'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t === 'Feedback' && feedbackNewCount ? 'Feedback (' + feedbackNewCount + ' new)' : t}</button>)}</div>
+          <div className="tabs">{['Statistics', 'Content Health', 'Upload Content', 'Upload History', 'Feedback', 'Unlock Access', 'Members', 'Activities', 'Announcements', 'Offer / Coupon', 'Bulk Email'].map(t => <button key={t} className={'tab' + (adminTab === t ? ' active' : '')} onClick={() => setAdminTab(t)}>{t === 'Feedback' && feedbackNewCount ? 'Feedback (' + feedbackNewCount + ' new)' : t}</button>)}</div>
 
           {adminTab === 'Statistics' && adminStatsSection}
+          {adminTab === 'Content Health' && contentHealthSection}
+          {adminTab === 'Announcements' && announcementSection}
+          {adminTab === 'Offer / Coupon' && offerSection}
+          {adminTab === 'Bulk Email' && bulkEmailSection}
           {adminTab === 'Upload Content' && (<>
             <div className="card">
               <label>Select Module</label>
@@ -3371,8 +3641,9 @@ export default function App() {
 
           {adminTab === 'Members' && <div className="card">
             <div className="row spread"><h3>Registered Members ({adminProfiles.length})</h3><button className="btn indigo" onClick={exportMembers}>Export CSV</button></div>
+            <input value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="🔍 Search member by name, email, mobile, department or college" style={{ width: '100%', margin: '12px 0' }} />
             <div className="table-scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Mobile</th><th>Department</th><th>College</th><th>Paid Plan / Unlocks</th><th>Progress</th><th>Attempts</th><th>Action</th></tr></thead>
-            <tbody>{adminProfiles.map(m => {
+            <tbody>{adminProfiles.filter(m => { const q = memberSearch.trim().toLowerCase(); return !q || [m.name, m.email, m.mobile, m.dept, m.college].join(' ').toLowerCase().includes(q) }).map(m => {
               const at = adminAttempts.filter(a => a.user_id === m.id).map(a => ({ moduleId: a.module_id, type: a.type, quizNo: a.quiz_no }))
               const pr = adminProgress.find(p => p.user_id === m.id) || {}
               const data = { attempts: at, flashViewed: pr.flash_viewed || {}, resourcesViewed: pr.resources_viewed || [] }
@@ -3384,9 +3655,19 @@ export default function App() {
 
           {adminTab === 'Feedback' && feedbackSection}
           {adminTab === 'Unlock Access' && unlockAccessSection}
-          {adminTab === 'Activities' && <div className="card"><h3>Member Activities</h3>
-            {adminActivities.map((a, i) => <p key={i}><strong>{a.action}</strong> - {a.email} - {a.details} <span className="muted">{a.created_at ? new Date(a.created_at).toLocaleString() : ''}</span></p>)}
-          </div>}
+          {adminTab === 'Activities' && (() => {
+            const actionOptions = Array.from(new Set(adminActivities.map(a => a.action).filter(Boolean))).sort()
+            const q = activitySearch.trim().toLowerCase()
+            const filtered = adminActivities.filter(a => (activityActionFilter === 'all' || a.action === activityActionFilter) && (!q || [a.action, a.email, a.details].join(' ').toLowerCase().includes(q)))
+            return <div className="card"><h3>Member Activities</h3>
+            <div className="admin-form-grid">
+              <div><label>Search (email / action / details)</label><input value={activitySearch} onChange={e => setActivitySearch(e.target.value)} placeholder="Example: gmail, Unlocked, Module 2" /></div>
+              <div><label>Action Filter</label><select value={activityActionFilter} onChange={e => setActivityActionFilter(e.target.value)}><option value="all">All Actions</option>{actionOptions.map(a => <option key={a} value={a}>{a}</option>)}</select></div>
+            </div>
+            <p className="muted">Showing {Math.min(filtered.length, 200)} of {filtered.length} matching activities (total loaded {adminActivities.length}).</p>
+            {filtered.slice(0, 200).map((a, i) => <p key={i}><strong>{a.action}</strong> - {a.email} - {a.details} <span className="muted">{a.created_at ? new Date(a.created_at).toLocaleString() : ''}</span></p>)}
+            {!filtered.length && <p className="muted">No activities match this search.</p>}
+          </div>})()}
           {deleteTarget && <div className="modal-bg"><div className="modal delete-modal">
             <button className="close" onClick={() => setDeleteTarget(null)}>x</button>
             <h2>🗑️ Delete Upload?</h2>
@@ -3408,8 +3689,8 @@ export default function App() {
   }
 
   const bannerSection = (
-        <section className="banner" key={bannerIdx} style={{ background: banner.color }} onTouchStart={bannerSwipeStart} onTouchEnd={bannerSwipeEnd} onMouseDown={bannerSwipeStart} onMouseUp={bannerSwipeEnd}>
-          <div className="banner-icon">{BANNER_ICONS[bannerIdx]}</div>
+        <section className={"banner" + (banner.newYear ? " banner-new-year" : "")} key={bannerIdx} style={{ background: banner.color }} onTouchStart={bannerSwipeStart} onTouchEnd={bannerSwipeEnd} onMouseDown={bannerSwipeStart} onMouseUp={bannerSwipeEnd}>
+          <div className="banner-icon">{banner.icon || BANNER_ICONS[bannerIdx]}</div>
           <span className="banner-tag">{banner.tag}</span><h1>{banner.title}</h1>
           <ul className="banner-points">{banner.points.map((p, i) => <li key={i}><span>✓</span>{p}</li>)}</ul>
           {banner.certificate && <div className="sample-certificate cert-portrait" aria-label="Sample NITTT certificate preview" onContextMenu={e => e.preventDefault()} onDragStart={e => e.preventDefault()}>
@@ -3450,15 +3731,16 @@ export default function App() {
           <button type="button" className="banner-arrow banner-arrow-left" onClick={() => goBanner(-1)} aria-label="Previous banner">{'<'}</button>
           <button type="button" className="banner-arrow banner-arrow-right" onClick={() => goBanner(1)} aria-label="Next banner">{'>'}</button>
           <div className="banner-nav">
-            {BANNERS.map((_, i) => <button key={i} className={'dot' + (i === bannerIdx ? ' active' : '')} onClick={() => setBannerIdx(i)} aria-label={'Banner ' + (i + 1)} />)}
-            <span>{bannerIdx + 1} / {BANNERS.length}</span>
+            {liveBanners.map((_, i) => <button key={i} className={'dot' + (i === bannerIdx ? ' active' : '')} onClick={() => setBannerIdx(i)} aria-label={'Banner ' + (i + 1)} />)}
+            <span>{(bannerIdx % liveBanners.length) + 1} / {liveBanners.length}</span>
           </div>
         </section>
   )
 
   return (<div>{musicButton}
+    {newYearActive && view !== 'quiz' && <NewYearFlowers />}
     <header className="header">
-      <button className="logo" onClick={() => setView(member ? 'dashboard' : 'home')}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span></button>
+      <button className="logo" onClick={() => setView(member ? 'dashboard' : 'home')}><strong>Pro-NITTT</strong><span>FOR TECHNICAL FACULTY - 8 MODULES</span><small className="logo-tagline">LEARN. REVISE. SUCCEED.</small></button>
       <div className={"header-actions" + (member ? " learner-header-actions" : "")}>
         {authLoading ? <span>Loading...</span> : member ? (<>
           <button className="btn ghost" onClick={() => setView('dashboard')}>Dashboard</button>
@@ -3475,7 +3757,7 @@ export default function App() {
 
       {(view === 'home' || !member) && view !== 'quiz' && (<>
         {launchOfferStrip}
-        {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>🔥 50% LAUNCH OFFER: Module ₹299 • All 8 Modules ₹1,999 &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
+        {!member && <div className="scrolling-banner" aria-label="Grand Test practice message"><div className="scrolling-track"><span>{announcementActive ? '📢 ' + siteSettings.announcement.title + ' • ' : ''}{newYearActive ? '🌸 HAPPY NEW YEAR 2027 🌸 • ' : ''}{liveOffer.enabled ? '🔥 ' + liveOffer.label + ': Module ' + money(livePrices.module.offer) + ' • All 8 Modules ' + money(livePrices.all.offer) : '👑 Lifetime Packs: Module ' + money(livePrices.module.offer) + ' • All 8 Modules ' + money(livePrices.all.offer)} &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span><span>{announcementActive ? '📢 ' + siteSettings.announcement.title + ' • ' : ''}{newYearActive ? '🌸 HAPPY NEW YEAR 2027 🌸 • ' : ''}{liveOffer.enabled ? '🔥 ' + liveOffer.label + ': Module ' + money(livePrices.module.offer) + ' • All 8 Modules ' + money(livePrices.all.offer) : '👑 Lifetime Packs: Module ' + money(livePrices.module.offer) + ' • All 8 Modules ' + money(livePrices.all.offer)} &nbsp;•&nbsp; 🏆 By practicing 5+ Grand Tests, build 100% Pass Confidence! &nbsp;•&nbsp; 🎯 Weak topics repeat until you master them &nbsp;•&nbsp; 📝 Start Practice Quiz 1 FREE in every module &nbsp;•&nbsp;</span></div></div>}
         {bannerSection}
         {!member && <div className="home-cta-row"><button className="btn primary" style={{ fontSize: 18, padding: '14px 30px' }} onClick={() => setAuthOpen(true)}>Continue with Google</button>{!appInstalled && <button className="btn install-app-btn" onClick={installApp}>📱 Install App</button>}</div>}
         <section className="feature-strip">
@@ -3538,7 +3820,7 @@ export default function App() {
         <button className="btn" onClick={() => setView('dashboard')}>← Back to Dashboard</button>
         <section className={'module-hero color-' + selectedModule.id}><div className="module-hero-icon">{MODULE_ICONS[selectedModule.id - 1]}</div><div><span className="banner-tag">MODULE {selectedModule.id}</span><h1>{selectedModule.name}</h1><div className="progress light"><div style={{ width: moduleProgress(member, selectedModule.id) + '%' }} /></div><p>{moduleProgress(member, selectedModule.id)}% completed - You are doing great!</p></div></section>
         {hasPack(selectedModule.id) ? <div className="pack-active">✅ Lifetime Pack Active for Module {selectedModule.id} • All Comic Parts + all current/future Grand Tests • Unlimited attempts</div>
-          : <div className="pack-offer launch-offer-main"><div><strong>🔥 50% Launch Offer: Unlock full Module {selectedModule.id} <s>₹599</s> ₹299/-</strong><span>Save ₹300 • All 8 Modules <s>₹3,999</s> ₹1,999, save ₹2,000 • Lifetime validity • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack ₹299</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules ₹1,999</button></div></div>}
+          : <div className="pack-offer launch-offer-main"><div><strong>🔥 {liveOffer.label}: Unlock full Module {selectedModule.id} <s>{money(livePrices.module.mrp)}</s> {money(livePrices.module.offer)}/-</strong><span>Save {money(Math.max(0, livePrices.module.mrp - livePrices.module.offer))} • All 8 Modules <s>{money(livePrices.all.mrp)}</s> {money(livePrices.all.offer)}, save {money(Math.max(0, livePrices.all.mrp - livePrices.all.offer))} • Lifetime validity • Unlimited attempts</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack {money(livePrices.module.offer)}</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules {money(livePrices.all.offer)}</button></div></div>}
         {selectedWeakTopics.length > 0 && <div className="module-weak"><div><strong>🎯 Weak topics in this module:</strong><span>{selectedWeakTopics.slice(0, 4).map(x => x.topic + ' (' + x.accuracy + '%)').join(' • ')}</span></div><button className="btn primary" onClick={() => startWeakPractice(selectedModule.id, '')}>Practice Weak Topics</button></div>}
         <div className="tabs resource-tabs">{['MindMap', 'FlashCards', 'CheatSheets', 'Summary', 'PPTs', 'Podcast', 'Summary Video', 'Comics', 'Practice Quizzes', 'Grand Test'].map((t, i) => <button key={t} className={'tab tab-color-' + (i + 1) + (activeTab === t ? ' active' : '')} onClick={() => chooseTab(t)}>{TAB_LABELS[t]}</button>)}</div>
 
@@ -3637,7 +3919,7 @@ export default function App() {
               <div className="progress"><div style={{ width: (podcastPreviewLimit ? Math.min(100, podcastPos / podcastPreviewLimit * 100) : 0) + '%' }} /></div>
               <p className="muted">{formatTime(podcastPos)} / {formatTime(podcastPreviewLimit)}{canFullPodcast ? '' : ' free preview'}</p>
               <div className="row podcast-speeds"><strong>Speed:</strong>{[0.75, 1, 1.25, 1.5, 2].map(rate => <button key={rate} className={'btn speed-btn' + (podcastRate === rate ? ' primary' : '')} onClick={() => changePodcastRate(rate)}>{rate}x</button>)}<button className="btn" onClick={restartPodcast}>↻ Restart</button></div>
-              {!canFullPodcast && <div className="pack-offer" style={{ marginBottom: 0 }}><div><strong>👑 Listen to the full podcast</strong><span>🔥 50% Launch Offer: Module Pack <s>₹599</s> ₹299 or All 8 Modules <s>₹3,999</s> ₹1,999, lifetime validity</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules</button></div></div>}
+              {!canFullPodcast && <div className="pack-offer" style={{ marginBottom: 0 }}><div><strong>👑 Listen to the full podcast</strong><span>🔥 {liveOffer.label}: Module Pack <s>{money(livePrices.module.mrp)}</s> {money(livePrices.module.offer)} or All 8 Modules <s>{money(livePrices.all.mrp)}</s> {money(livePrices.all.offer)}, lifetime validity</span></div><div className="row"><button className="btn primary" onClick={() => requestPack(selectedModule.id)}>Module Pack</button><button className="btn indigo" onClick={() => requestPack(0)}>All 8 Modules</button></div></div>}
             </div>
           </section> : <div className="card mastery-card"><span>🎙️</span><div><h3>Podcast coming soon</h3><p>Module {selectedModule.id} podcast is being prepared. Meanwhile revise with FlashCards and CheatSheets.</p></div><button className="btn primary" onClick={() => chooseTab('FlashCards')}>Open FlashCards</button></div>}
         </div>}
@@ -3778,7 +4060,7 @@ export default function App() {
         </div>
       </>)}
     </main>
-    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><p className="footer-email">Support: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-copyright">Enlightening Technical Teachers across India.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div><div className="footer-legal-line"><span>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</span><span className="footer-sep">|</span><a href="/contact">Contact Us</a><span className="footer-sep">|</span><a href="/about">About Us</a><span className="footer-sep">|</span><a href="/pricing">Pricing</a><span className="footer-sep">|</span><a href="/faq">FAQ</a><span className="footer-sep">|</span><a href="/terms">Terms of Service</a><span className="footer-sep">|</span><a href="/privacy">Privacy Policy</a><span className="footer-sep">|</span><a href="/refund">Refund &amp; Payment Issues</a><span className="footer-sep">|</span><a href="/grievance">Grievance Policy</a></div></footer>
+    <footer className="footer"><strong>Pro-NITTT - For Technical Teachers - Learn Quickly and Easily, Freely and On the Go</strong><div className="footer-install">{appInstalled ? <span className="app-installed-badge">✅ Pro-NITTT App Installed</span> : <button className="btn install-app-btn" onClick={installApp}>📱 Install Pro-NITTT App</button>}</div><p className="footer-email">Support: <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a></p><p className="disclaimer"><strong>Statutory Disclaimer:</strong> Pro-NITTT is an independent open Technical Teachers guidance companion and study partner for the 8 modules. It is not affiliated with, sponsored by, authorized by, or an official unit of AICTE, NITTT, NITTTR, or the Ministry of Education.</p><p className="footer-tagline">LEARN. REVISE. SUCCEED.</p><div className="footer-udyam"><span><strong>Udyam Registration Number:</strong> UDYAM-TS-084115720</span><span><strong>Name of Enterprise:</strong> UNIQUEPROTECH</span></div><div className="footer-legal-line"><span>© {new Date().getFullYear()} Pro-NITTT. All Rights Reserved.</span><span className="footer-sep">|</span><a href="/contact">Contact Us</a><span className="footer-sep">|</span><a href="/about">About Us</a><span className="footer-sep">|</span><a href="/pricing">Pricing</a><span className="footer-sep">|</span><a href="/faq">FAQ</a><span className="footer-sep">|</span><a href="/terms">Terms of Service</a><span className="footer-sep">|</span><a href="/privacy">Privacy Policy</a><span className="footer-sep">|</span><a href="/refund">Refund &amp; Payment Issues</a><span className="footer-sep">|</span><a href="/grievance">Grievance Policy</a></div></footer>
     {member && !feedbackOpen && <button className="feedback-fab" onClick={() => openFeedback()} aria-label="Give feedback">💬 Feedback</button>}
     {installHelpModal}{authModal}{paymentModal}{feedbackModal}
   </div>)

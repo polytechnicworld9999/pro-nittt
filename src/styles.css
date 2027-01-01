@@ -875,7 +875,10 @@ body.comic-expanded-open{ overflow:hidden; }
 .footer-legal-line a:hover{color:#fde68a;text-decoration:underline}
 .footer-sep{opacity:.55}
 
-/* V8.9.23 Trust Pack: Pricing and FAQ pages only */
+/* V8.9.24 Trust Pack + Learn Revise Succeed caption */
+.logo-tagline{display:block;color:#fbbf24;font-size:10px;letter-spacing:.18em;font-weight:1000;margin-top:2px}
+.footer-tagline{margin:14px 0 10px;color:#fbbf24;font-size:18px;font-weight:1000;letter-spacing:.14em}
+.about-tagline{color:#b45309;font-weight:1000;letter-spacing:.14em;margin:4px 0 14px}
 .pricing-table{display:grid;gap:10px;margin:16px 0}
 .pricing-table>div{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px}
 .pricing-table s{color:#94a3b8;margin-right:8px}
@@ -883,3 +886,30 @@ body.comic-expanded-open{ overflow:hidden; }
 .faq-list details{border-top:1px solid #e2e8f0;padding:13px 2px}
 .faq-list summary{font-weight:900;cursor:pointer;color:#312e81;line-height:1.5}
 .faq-list p{line-height:1.75}
+
+
+/* V8.9.25 Happy New Year 2027 + Admin Content Health */
+.banner-new-year{border:3px solid #fbbf24;box-shadow:0 22px 55px rgba(219,39,119,.38),0 0 0 6px rgba(251,191,36,.16)}
+.banner-new-year h1{font-size:clamp(38px,6vw,64px);text-shadow:0 4px 22px rgba(0,0,0,.28)}
+.banner-new-year .banner-tag{background:linear-gradient(90deg,#f59e0b,#db2777);border-color:#fde68a;font-size:15px;padding:9px 16px}
+.banner-new-year .banner-icon{background:rgba(251,191,36,.28);border-color:#fde68a;animation:newYearBounce 1.6s ease-in-out infinite}
+@keyframes newYearBounce{0%,100%{transform:rotate(5deg) translateY(0)}50%{transform:rotate(-3deg) translateY(-8px)}}
+.new-year-flowers{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:40}
+.new-year-flowers span{position:absolute;top:-48px;opacity:.88;filter:drop-shadow(0 3px 5px rgba(219,39,119,.25));animation-name:flowerFall;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+@keyframes flowerFall{0%{transform:translate3d(0,-6vh,0) rotate(0deg)}25%{transform:translate3d(var(--sway),28vh,0) rotate(110deg)}50%{transform:translate3d(calc(var(--sway) * -1),55vh,0) rotate(210deg)}75%{transform:translate3d(var(--sway),82vh,0) rotate(300deg)}100%{transform:translate3d(0,112vh,0) rotate(380deg)}}
+.content-health-hero{background:linear-gradient(135deg,#065f46,#0891b2 55%,#7c3aed)}
+.health-pill{display:inline-block;padding:7px 10px;border-radius:999px;font-weight:800;font-size:12.5px;line-height:1.35}
+.health-ok{background:#dcfce7;color:#166534}
+.health-warn{background:#fef3c7;color:#92400e}
+@media (prefers-reduced-motion:reduce){.new-year-flowers{display:none}.banner-new-year .banner-icon{animation:none}}
+
+.coupon-box{margin:14px 0;padding:14px;border:2px dashed #db2777;border-radius:16px;background:#fdf2f8;text-align:left}
+.coupon-box label{font-weight:800;color:#9d174d}
+.coupon-box input{width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid #f9a8d4;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.admin-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:10px 0}
+.check-row{display:flex;align-items:center;gap:10px;font-weight:800;margin:12px 0;cursor:pointer}
+.check-row input{width:20px;height:20px}
+.announcement-preview{margin-top:16px;border-radius:18px;padding:20px;color:#fff;display:grid;gap:6px}
+.announcement-preview span{font-size:12px;font-weight:900;letter-spacing:.08em}
+.announcement-preview strong{font-size:24px;line-height:1.25}
+.announcement-preview small{font-size:15px;opacity:.92}

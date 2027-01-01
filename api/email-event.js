@@ -233,6 +233,30 @@ export function buildProgressEmail({ name, email, progress, unsubscribeUrl }) {
   return { subject, html, text }
 }
 
+export function buildAnnouncementEmail({ name, email, subject, message, ctaText, ctaUrl, unsubscribeUrl }) {
+  const cleanSubject = String(subject || 'Pro-NITTT Update').trim().slice(0, 180)
+  const paragraphs = String(message || '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean)
+  const bodyHtml = paragraphs.map(x =>
+    '<p style="font-size:16px;line-height:1.7;color:#334155;margin:0 0 14px">' +
+    escapeHtml(x).replace(/\n/g, '<br>') + '</p>'
+  ).join('')
+  const html = layout({
+    eyebrow: '📢 Pro-NITTT Update',
+    title: cleanSubject,
+    intro: 'Dear ' + escapeHtml(firstName(name, email)) + ',',
+    bodyHtml,
+    ctaText: ctaText || 'Open Pro-NITTT',
+    ctaUrl: ctaUrl || SITE_URL,
+    footerNote: unsubscribeUrl
+      ? 'You are receiving this because you registered on Pro-NITTT. <a href="' + escapeHtml(unsubscribeUrl) + '" style="color:#7c3aed">Unsubscribe from update emails</a>.'
+      : 'You are receiving this because you registered on Pro-NITTT.'
+  })
+  const text = 'Dear ' + firstName(name, email) + ',\n\n' + paragraphs.join('\n\n') +
+    '\n\n' + (ctaText || 'Open Pro-NITTT') + ': ' + (ctaUrl || SITE_URL) +
+    (unsubscribeUrl ? '\n\nUnsubscribe: ' + unsubscribeUrl : '')
+  return { subject: cleanSubject, html, text }
+}
+
 export async function sendBrevoEmail({ toEmail, toName, subject, html, text, tag, unsubscribeUrl }) {
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
@@ -297,7 +321,7 @@ export async function finishEmailEvent(id, status, providerId, error) {
   }).catch(() => {})
 }
 
-async function verifyUser(req) {
+export async function verifyUser(req) {
   const cfg = supabaseConfig()
   const auth = req.headers.authorization || ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
